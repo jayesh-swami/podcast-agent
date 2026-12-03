@@ -1,0 +1,35 @@
+# Lint, unit tests and the frontend build (type check) on every push and pull request.
+# No deploy here: the server is updated by hand (see README).
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7  # reads .python-version
+      - run: uv sync --all-groups --locked
+      - run: make lint
+      - run: make test
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: podcast_agent/frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: podcast_agent/frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build

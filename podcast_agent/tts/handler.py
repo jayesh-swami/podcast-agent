@@ -1,6 +1,6 @@
 import logging
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 
 from podcast_agent.api.db.models import Episode
 from podcast_agent.api.db.session import SessionLocal
@@ -41,7 +41,7 @@ def handle(episode_id: int) -> None:
         session.execute(
             update(Episode)
             .where(Episode.id == episode_id, Episode.audio_key.is_(None))
-            .values(audio_key=key, status=EpisodeStatus.READY, error=None)
+            .values(audio_key=key, status=EpisodeStatus.READY, ready_at=func.now(), error=None)
         )
         session.commit()
     logger.info("episode %d: %d chunks, %d bytes of mp3", episode_id, len(chunks), len(audio))

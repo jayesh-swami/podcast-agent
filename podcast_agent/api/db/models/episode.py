@@ -36,5 +36,6 @@ class Episode(Base, AuditMixin):
     error: Mapped[str | None]
     # Times the scheduler re-queued this episode; it gives up at MAX_ATTEMPTS.
     attempts: Mapped[int] = mapped_column(default=0, server_default="0")
+    ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     email_queued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     emailed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

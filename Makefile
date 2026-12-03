@@ -15,7 +15,7 @@ TTS_CONCURRENCY ?= 1
 MAILER_CONCURRENCY ?= 4
 
 .DEFAULT_GOAL := help
-.PHONY: help up build db storage mq down migrate run-api run-scheduler run-research run-tts run-mailer run-frontend test lint
+.PHONY: help up build db storage mq monitoring down migrate run-api run-scheduler run-research run-tts run-mailer run-frontend test lint
 
 help: ## Show this list
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -40,6 +40,9 @@ storage: ## Start MinIO (S3 API localhost:9000, console localhost:9001)
 
 mq: ## Start RabbitMQ (management UI on localhost:15672)
 	$(COMPOSE) up -d mq
+
+monitoring: ## Start Prometheus (localhost:9090) and Grafana (localhost:3001)
+	$(COMPOSE) up -d prometheus grafana
 
 down: ## Stop all services, or one: SERVICE=db (data is kept)
 	$(COMPOSE) down $(SERVICE)

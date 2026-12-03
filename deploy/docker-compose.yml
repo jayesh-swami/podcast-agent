@@ -103,7 +103,31 @@ services:
     depends_on: [api]
     restart: unless-stopped
 
+  prometheus:
+    image: docker.io/prom/prometheus:v3.15.1
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro,z
+      - promdata:/prometheus
+    restart: unless-stopped
+
+  grafana:
+    image: docker.io/grafana/grafana:13.2.6
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"  # view without logging in
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/podcast-agent.json
+    ports:
+      - "127.0.0.1:3001:3000"  # 3000 is the frontend
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro,z
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro,z
+    depends_on: [prometheus]
+    restart: unless-stopped
+
 volumes:
   pgdata:
   audio:
   mqdata:
+  promdata:

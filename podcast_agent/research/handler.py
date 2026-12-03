@@ -17,8 +17,9 @@ else:
     search_news, write_script = search.search, writer.write_script
 
 
-def handle(channel, episode_id: int) -> None:
-    """Research the episode's topic and write its script, then pass it to TTS."""
+def handle(episode_id: int) -> str | None:
+    """Research the episode's topic and write its script. Returns the TTS queue, where
+    the consumer passes the episode on."""
     with SessionLocal() as session:
         row = session.execute(
             select(Episode.status, Episode.script, Briefing.topic)
@@ -26,7 +27,7 @@ def handle(channel, episode_id: int) -> None:
             .where(Episode.id == episode_id)
         ).one_or_none()
     if row is None or row.status != EpisodeStatus.PENDING:
-        return  # deleted with its briefing, or already done or failed
+        return None  # deleted with its briefing, or already done or failed
     if row.script is None:
         try:
             sources = search_news(row.topic)
@@ -48,7 +49,7 @@ def handle(channel, episode_id: int) -> None:
             session.commit()
         logger.info("episode %d: script of %d characters", episode_id, len(script))
     # Also when the script already existed: a redelivery after a lost publish
-    mq.publish(channel, mq.TTS, episode_id)
+    return mq.TTS
 
 
 def _save_error(episode_id: int, exc: Exception) -> None:

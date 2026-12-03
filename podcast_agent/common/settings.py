@@ -29,6 +29,9 @@ class CommonSettings(BaseSettings):
     rabbitmq_host: str
     rabbitmq_port: int
 
+    # Messages a worker process handles at once (RabbitMQ prefetch, one thread each).
+    concurrency: int = 1
+
     @property
     def database_url(self) -> URL:
         return URL.create(

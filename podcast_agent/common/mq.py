@@ -2,14 +2,19 @@
 
 Messages carry only the episode id. The state lives in Postgres, so a handler that
 runs twice for the same episode sees the work is done and skips it.
+
+Async (aio-pika), so one process keeps `concurrency` messages in flight. The handlers
+stay plain blocking functions (sync SQLAlchemy and httpx) and run in a thread each.
 """
 
+import asyncio
 import json
 import logging
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 
-import pika
-from pika.adapters.blocking_connection import BlockingChannel
+import aio_pika
+from aio_pika.abc import AbstractChannel
 
 from podcast_agent.common.settings import CommonSettings
 
@@ -26,26 +31,22 @@ DELIVERY_LIMIT = 3
 logger = logging.getLogger(__name__)
 
 
-def connect(settings: CommonSettings) -> BlockingChannel:
-    connection = pika.BlockingConnection(
-        pika.ConnectionParameters(
-            host=settings.rabbitmq_host,
-            port=settings.rabbitmq_port,
-            credentials=pika.PlainCredentials(settings.rabbitmq_user, settings.rabbitmq_password),
-            # A TTS job blocks the connection for ~30 s; this keeps it from timing out.
-            heartbeat=600,
-        )
+async def connect(settings: CommonSettings) -> AbstractChannel:
+    connection = await aio_pika.connect_robust(
+        host=settings.rabbitmq_host,
+        port=settings.rabbitmq_port,
+        login=settings.rabbitmq_user,
+        password=settings.rabbitmq_password,
     )
-    channel = connection.channel()
-    channel.confirm_delivery()  # publish() returns only once the broker has stored it
-    declare_queues(channel)
+    channel = await connection.channel()  # publisher confirms on: publish waits for the broker
+    await declare_queues(channel)
     return channel
 
 
-def declare_queues(channel: BlockingChannel) -> None:
-    channel.queue_declare(DEAD, durable=True, arguments={"x-queue-type": "quorum"})
+async def declare_queues(channel: AbstractChannel) -> None:
+    await channel.declare_queue(DEAD, durable=True, arguments={"x-queue-type": "quorum"})
     for queue in (RESEARCH, TTS, EMAIL):
-        channel.queue_declare(
+        await channel.declare_queue(
             queue,
             durable=True,
             arguments={
@@ -57,34 +58,42 @@ def declare_queues(channel: BlockingChannel) -> None:
         )
 
 
-def publish(channel: BlockingChannel, queue: str, episode_id: int) -> None:
-    channel.basic_publish(
-        exchange="",
-        routing_key=queue,
-        body=json.dumps({"episode_id": episode_id}),
-        properties=pika.BasicProperties(delivery_mode=pika.DeliveryMode.Persistent),
-        mandatory=True,  # raise if no queue takes it
+async def publish(channel: AbstractChannel, queue: str, episode_id: int) -> None:
+    await channel.default_exchange.publish(
+        aio_pika.Message(
+            json.dumps({"episode_id": episode_id}).encode(),
+            delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
+        ),
+        routing_key=queue,  # mandatory by default: raises if no queue takes it
     )
 
 
-def consume(channel: BlockingChannel, queue: str, handle: Callable[[int], None]) -> None:
-    """Run handle(episode_id) for each message, one at a time, forever.
+async def consume(
+    settings: CommonSettings, queue: str, handle: Callable[[int], str | None]
+) -> None:
+    """Run handle(episode_id) for each message, `settings.concurrency` at a time, forever.
 
-    Ack on success. On an exception, reject without requeue: the message goes to the
-    dead-letter queue and the scheduler retries the episode later.
+    handle may return the next stage's queue; the episode is published there before
+    the ack. Ack on success. On an exception, reject without requeue: the message goes
+    to the dead-letter queue and the scheduler retries the episode later.
     """
+    loop = asyncio.get_running_loop()
+    loop.set_default_executor(ThreadPoolExecutor(settings.concurrency))
+    channel = await connect(settings)
+    await channel.set_qos(prefetch_count=settings.concurrency)
 
-    def on_message(ch: BlockingChannel, method, properties, body: bytes) -> None:
-        episode_id = json.loads(body)["episode_id"]
+    async def on_message(message: aio_pika.abc.AbstractIncomingMessage) -> None:
+        episode_id = json.loads(message.body)["episode_id"]
         try:
-            handle(episode_id)
+            next_queue = await asyncio.to_thread(handle, episode_id)
+            if next_queue:
+                await publish(channel, next_queue, episode_id)
         except Exception:
             logger.exception("%s: episode %d failed", queue, episode_id)
-            ch.basic_reject(method.delivery_tag, requeue=False)
+            await message.reject(requeue=False)
         else:
-            ch.basic_ack(method.delivery_tag)
+            await message.ack()
 
-    channel.basic_qos(prefetch_count=1)
-    channel.basic_consume(queue, on_message)
-    logger.info("consuming %s", queue)
-    channel.start_consuming()
+    await (await channel.get_queue(queue)).consume(on_message)
+    logger.info("consuming %s, %d at a time", queue, settings.concurrency)
+    await asyncio.Future()  # run until the process is stopped

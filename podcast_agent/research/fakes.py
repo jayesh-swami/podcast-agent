@@ -1,5 +1,5 @@
 """Stand-ins for Tavily and Evon: no API calls or cost, a fixed delay each.
-The delays are rough guesses for load tests, not measurements."""
+Together 8 s, between the two real research runs we measured (6 s and 9.5 s)."""
 
 import time
 
@@ -22,5 +22,7 @@ def search(topic: str) -> list[dict]:
 
 def write_script(topic: str, sources: list[dict]) -> str:
     time.sleep(WRITE_SECONDS)
-    # About the length of a real five-minute script, so the TTS stage chunks it the same way
-    return " ".join(f"This is fake sentence {i} about {topic}." for i in range(1, 56))
+    # As long as the real five-minute script we measured (4,456 characters, 3 TTS
+    # chunks), whatever the topic, so the TTS stage does the same work.
+    sentence = "This is a fake sentence for the load test, about as long as a real one. "
+    return (sentence * 100)[:4456].strip()

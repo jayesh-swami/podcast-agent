@@ -66,11 +66,14 @@ services:
     image: localhost/podcast-agent-app
     command: ["uv", "run", "--no-sync", "python", "-m", "podcast_agent.research"]
     env_file: .env
-    environment: *in-compose
+    environment:
+      <<: *in-compose
+      CONCURRENCY: ${RESEARCH_CONCURRENCY:-8}  # episodes in flight per process
     depends_on: [api, mq]
     restart: unless-stopped
 
-  # Keep one copy with the real Gnani API: it allows one request at a time.
+  # Keep one copy (concurrency 1, the default) with the real Gnani API: it allows one
+  # request at a time.
   tts:
     image: localhost/podcast-agent-app
     command: ["uv", "run", "--no-sync", "python", "-m", "podcast_agent.tts"]
@@ -83,7 +86,9 @@ services:
     image: localhost/podcast-agent-app
     command: ["uv", "run", "--no-sync", "python", "-m", "podcast_agent.mailer"]
     env_file: .env
-    environment: *in-compose
+    environment:
+      <<: *in-compose
+      CONCURRENCY: ${MAILER_CONCURRENCY:-4}
     depends_on: [api, mq]
     restart: unless-stopped
 

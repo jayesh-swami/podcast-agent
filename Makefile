@@ -5,10 +5,13 @@
 COMPOSE ?= podman compose -f deploy/docker-compose.yml --project-directory .
 # make up RESEARCH=4 MAILER=2 PROVIDERS=fake: copies per worker, and fake APIs for load tests.
 # TTS stays 1 with the real Gnani API (one request at a time); more only with PROVIDERS=fake.
+# RESEARCH_CONCURRENCY=8 / MAILER_CONCURRENCY=4: messages each copy handles at once.
 RESEARCH ?= 1
 TTS ?= 1
 MAILER ?= 1
 PROVIDERS ?= real
+RESEARCH_CONCURRENCY ?= 8
+MAILER_CONCURRENCY ?= 4
 
 .DEFAULT_GOAL := help
 .PHONY: help up build db storage mq down migrate run-api run-scheduler run-research run-tts run-mailer run-frontend test lint
@@ -17,8 +20,9 @@ help: ## Show this list
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | \
 		awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
 
-up: build ## Build and start everything; RESEARCH=N TTS=N MAILER=N PROVIDERS=real|fake
-	PROVIDERS=$(PROVIDERS) $(COMPOSE) up -d \
+up: build ## Build and start everything; RESEARCH=N TTS=N MAILER=N PROVIDERS=real|fake, *_CONCURRENCY=N
+	PROVIDERS=$(PROVIDERS) RESEARCH_CONCURRENCY=$(RESEARCH_CONCURRENCY) \
+	MAILER_CONCURRENCY=$(MAILER_CONCURRENCY) $(COMPOSE) up -d \
 		--scale research=$(RESEARCH) --scale tts=$(TTS) --scale mailer=$(MAILER)
 
 build: ## Build the app and frontend images

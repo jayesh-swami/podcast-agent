@@ -1,0 +1,35 @@
+# podcast-agent Makefile. Run `make` to see all targets.
+# Recipes must be indented with tabs, not spaces.
+
+# The compose file lives in deploy/; the repo root stays the project directory, so .env resolves.
+COMPOSE ?= podman compose -f deploy/docker-compose.yml --project-directory .
+
+.DEFAULT_GOAL := help
+.PHONY: help db storage down migrate run-api test lint
+
+help: ## Show this list
+	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | \
+		awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
+
+db: ## Start Postgres (localhost:5433), wait until it accepts connections
+	$(COMPOSE) up -d db
+	@# Waits from the host: exec-based healthchecks fail under this rootless podman (crun oom_score_adj)
+	uv run python -m podcast_agent.common.wait_for_db
+
+storage: ## Start MinIO (S3 API localhost:9000, console localhost:9001)
+	$(COMPOSE) up -d storage
+
+down: ## Stop all services, or one: SERVICE=db (data is kept)
+	$(COMPOSE) down $(SERVICE)
+
+migrate: ## Apply DB migrations
+	uv run alembic -c podcast_agent/api/alembic.ini upgrade head
+
+run-api: ## Run the API with reload (localhost:8000, docs at /docs)
+	uv run uvicorn podcast_agent.api.main:app --reload
+
+test: ## Run the unit tests
+	uv run pytest
+
+lint: ## Lint and format check
+	uv run ruff check . && uv run ruff format --check .

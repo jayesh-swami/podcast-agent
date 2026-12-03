@@ -1,0 +1,44 @@
+from fastapi import APIRouter, HTTPException, Response
+from sqlalchemy.exc import IntegrityError
+
+from podcast_agent.api.db.repositories import UserRepository
+from podcast_agent.api.dependencies import CurrentUser, DbSession
+from podcast_agent.api.schema import Credentials, UserOut
+from podcast_agent.api.security import (
+    clear_session_cookie,
+    hash_password,
+    set_session_cookie,
+    verify_password,
+)
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+@router.post("/signup", status_code=201)
+def signup(creds: Credentials, session: DbSession, response: Response) -> UserOut:
+    user = UserRepository(session).add(creds.email, hash_password(creds.password))
+    try:
+        session.commit()
+    except IntegrityError:  # the unique email; checked by the database, so no race
+        raise HTTPException(status_code=409, detail="Email already registered") from None
+    set_session_cookie(response, user.id)
+    return UserOut.model_validate(user)
+
+
+@router.post("/login")
+def login(creds: Credentials, session: DbSession, response: Response) -> UserOut:
+    user = UserRepository(session).get_by_email(creds.email)
+    if not verify_password(creds.password, user.password_hash if user else None):
+        raise HTTPException(status_code=401, detail="Wrong email or password")
+    set_session_cookie(response, user.id)
+    return UserOut.model_validate(user)
+
+
+@router.post("/logout", status_code=204)
+def logout(response: Response) -> None:
+    clear_session_cookie(response)
+
+
+@router.get("/me")
+def me(user: CurrentUser) -> UserOut:
+    return UserOut.model_validate(user)

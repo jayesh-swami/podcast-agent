@@ -1,0 +1,29 @@
+# Run through the Makefile (make db / storage / down), which sets the project directory.
+name: podcast-agent
+
+services:
+  db:
+    image: docker.io/library/postgres:17
+    env_file: .env
+    ports:
+      - "127.0.0.1:5433:5432"  # 5433 on the host, so it doesn't clash with another local Postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  storage:
+    # S3-compatible storage for the episode mp3s. Official MinIO images left Docker Hub
+    # in Oct 2025; Chainguard publishes a free maintained build.
+    image: cgr.dev/chainguard/minio:latest
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY}
+    ports:
+      - "127.0.0.1:9000:9000"  # S3 API
+      - "127.0.0.1:9001:9001"  # web console
+    volumes:
+      - audio:/data
+
+volumes:
+  pgdata:
+  audio:

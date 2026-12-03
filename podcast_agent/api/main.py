@@ -1,0 +1,44 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException
+from sqlalchemy import text
+
+from podcast_agent.api.db.session import engine
+from podcast_agent.api.routes import auth, briefings, episodes
+from podcast_agent.api.settings import settings
+from podcast_agent.common.storage import AudioStorage
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # One storage client for the app's lifetime; boto3 clients are thread-safe.
+    app.state.storage = AudioStorage(settings)
+    app.state.storage.ensure_bucket()
+    yield
+
+
+app = FastAPI(
+    title="podcast-agent",
+    summary="Daily research briefings delivered as podcasts.",
+    lifespan=lifespan,
+)
+app.include_router(auth.router)
+app.include_router(briefings.router)
+app.include_router(episodes.router)
+
+
+@app.get("/health")
+def health():
+    """Liveness: the process is up."""
+    return {"status": "ok"}
+
+
+@app.get("/ready")
+def ready():
+    """Readiness: Postgres answers."""
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="database unreachable") from exc
+    return {"status": "ready"}

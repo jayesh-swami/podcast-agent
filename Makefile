@@ -5,7 +5,7 @@
 COMPOSE ?= podman compose -f deploy/docker-compose.yml --project-directory .
 
 .DEFAULT_GOAL := help
-.PHONY: help db storage down migrate run-api test lint
+.PHONY: help db storage down migrate run-api run-frontend test lint
 
 help: ## Show this list
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -27,6 +27,9 @@ migrate: ## Apply DB migrations
 
 run-api: ## Run the API with reload (localhost:8000, docs at /docs)
 	uv run uvicorn podcast_agent.api.main:app --reload
+
+run-frontend: ## Run the Next.js dev server (localhost:3000, forwards /api to run-api)
+	cd podcast_agent/frontend && npm run dev
 
 test: ## Run the unit tests
 	uv run pytest

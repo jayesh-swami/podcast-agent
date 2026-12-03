@@ -1,0 +1,52 @@
+"use client";
+
+import { useState } from "react";
+
+import { Button, ErrorText, Input } from "@/components/ui";
+import { ApiError, post } from "@/lib/api";
+
+export default function BriefingForm({ onCreated }: { onCreated: () => void }) {
+  const [topic, setTopic] = useState("");
+  const [time, setTime] = useState("08:00");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await post("/briefings", {
+        topic,
+        daily_time: time,
+        // The browser's own timezone, so "08:00" means 08:00 where the user is.
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      });
+      setTopic("");
+      onCreated();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Something went wrong");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <form onSubmit={submit} className="flex flex-wrap gap-2">
+        <Input
+          className="min-w-0 flex-1 basis-64"
+          placeholder="e.g. Startup funding announced in the last 24 hours"
+          value={topic}
+          onChange={(e) => setTopic(e.target.value)}
+          minLength={3}
+          maxLength={500}
+          required
+        />
+        <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
+        <Button disabled={busy}>Add</Button>
+      </form>
+      {error && <ErrorText>{error}</ErrorText>}
+    </>
+  );
+}

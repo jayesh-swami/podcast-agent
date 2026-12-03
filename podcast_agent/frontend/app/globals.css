@@ -1,0 +1,6 @@
+@import "tailwindcss";
+
+/* dark: variants follow the OS setting (Tailwind's default). */
+body {
+  @apply bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+}

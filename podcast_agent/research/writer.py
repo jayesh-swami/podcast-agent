@@ -1,10 +1,15 @@
+"""The script writer: Gnani's Evon LLM turns the sources into a spoken briefing.
+
+What we measured (see the README): Evon follows a length or a structure only loosely,
+mirrors the prompt's format (bulleted instructions came back as bullets or were copied
+into the script) and once fell into a loop repeating one line. So the instructions are
+prose with the data in tags, and a looping script is rejected instead of being voiced.
+A short script stays short: asking for more length on thin sources made Evon pad.
+"""
+
 import httpx
 
 from podcast_agent.research.settings import settings
-
-# About five minutes when spoken: the TTS voice reads ~14.6 characters a second
-# (measured), so ~4,400 characters, roughly 700 words.
-TARGET_WORDS = 700
 
 SYSTEM_PROMPT = (
     "You are the host of a daily audio news briefing. Always respond in English. "
@@ -14,13 +19,25 @@ SYSTEM_PROMPT = (
     "say so briefly instead of inventing news. Don't give yourself a name."
 )
 
+# A structure instead of a word count, which Evon ignored. Prose, not bullets.
+INSTRUCTION = (
+    "Write the script of today's briefing on the topic above, about five minutes when spoken. "
+    "Begin directly with a greeting of one or two sentences that names the topic. Then cover "
+    "the five stories in the sources that are most relevant to the topic, most important first, "
+    "and leave out sources that are off-topic. Give each story its own paragraph of five to "
+    "seven sentences that says what happened, who is involved, the key numbers, the background, "
+    "and why it matters to the listener. End with two or three sentences that tie the stories "
+    "together, followed by a short sign-off. Write everything as plain spoken sentences in "
+    "paragraphs."
+)
+
+
+class ScriptError(Exception):
+    """The writer returned a broken script; the episode is retried later."""
+
 
 def write_script(topic: str, sources: list[dict]) -> str:
-    """A spoken script of about TARGET_WORDS words, written by Gnani's Evon LLM."""
-    numbered = "\n\n".join(
-        f"[{i}] {s['title']} ({s['url']}, published {s['published'] or 'unknown'})\n{s['content']}"
-        for i, s in enumerate(sources, 1)
-    )
+    """A spoken script of about five minutes (often shorter: see the module docstring)."""
     response = httpx.post(
         "https://api.vachana.ai/v1/chat/completions",
         # Gnani's Cloudflare rejects some default client user agents
@@ -29,18 +46,38 @@ def write_script(topic: str, sources: list[dict]) -> str:
             "model": "evon-v3.5",
             "messages": [
                 {"role": "system", "content": SYSTEM_PROMPT},
-                {
-                    "role": "user",
-                    "content": f"Topic: {topic}\n\nSources:\n{numbered}\n\n"
-                    f"Write the briefing: {TARGET_WORDS} words, about five minutes spoken. "
-                    "Open with a one-line greeting, give each relevant story its own paragraph "
-                    "with context and why it matters, and close with a short sign-off.",
-                },
+                {"role": "user", "content": _user_prompt(topic, sources)},
             ],
-            "max_tokens": 2000,
+            "max_tokens": 2000,  # a five-minute script is ~1,100 tokens
+            # Off: with reasoning on, Evon spent all its tokens thinking and wrote nothing
             "reasoning_effort": "none",
         },
         timeout=120,
     )
     response.raise_for_status()
-    return response.json()["choices"][0]["message"]["content"].strip()
+    choice = response.json()["choices"][0]
+    script = clean(choice["message"]["content"])
+    # Don't pay TTS for a script that was cut off or is stuck repeating a line
+    if choice.get("finish_reason") == "length" or has_repeated_lines(script):
+        raise ScriptError("the writer returned a cut-off or looping script")
+    return script
+
+
+def _user_prompt(topic: str, sources: list[dict]) -> str:
+    numbered = "\n\n".join(
+        f"[{i}] {s['title']} ({s['url']}, published {s['published'] or 'unknown'})\n{s['content']}"
+        for i, s in enumerate(sources, 1)
+    )
+    return f"<topic>{topic}</topic>\n\n<sources>\n{numbered}\n</sources>\n\n{INSTRUCTION}"
+
+
+def clean(script: str) -> str:
+    """Drop bullet markers and blank lines; one paragraph per line."""
+    lines = [line.strip().lstrip("-*•").strip() for line in script.strip().splitlines()]
+    return "\n\n".join(line for line in lines if line)
+
+
+def has_repeated_lines(script: str) -> bool:
+    """The loop we saw: the same line again and again until the token limit."""
+    lines = [line for line in script.splitlines() if line.strip()]
+    return len(lines) != len(set(lines))

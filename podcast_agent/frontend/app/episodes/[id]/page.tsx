@@ -26,8 +26,8 @@ export default function EpisodePage() {
 
   return (
     <>
-      <Link href="/" className={`${mutedClass} hover:underline`}>
-        ← All episodes
+      <Link href={`/briefings/${episode.briefing_id}`} className={`${mutedClass} hover:underline`}>
+        ← All episodes of this briefing
       </Link>
       <div className="mt-4 flex items-center gap-3">
         <h1 className="text-2xl font-semibold">Episode for {episode.episode_date}</h1>

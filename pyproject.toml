@@ -41,7 +41,7 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["tests/unit"]
+testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100

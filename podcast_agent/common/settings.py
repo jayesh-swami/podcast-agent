@@ -24,6 +24,11 @@ class CommonSettings(BaseSettings):
     s3_bucket: str
     s3_region: str = "us-east-1"
 
+    rabbitmq_user: str
+    rabbitmq_password: str
+    rabbitmq_host: str
+    rabbitmq_port: int
+
     @property
     def database_url(self) -> URL:
         return URL.create(

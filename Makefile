@@ -5,7 +5,7 @@
 COMPOSE ?= podman compose -f deploy/docker-compose.yml --project-directory .
 
 .DEFAULT_GOAL := help
-.PHONY: help db storage down migrate run-api run-frontend test lint
+.PHONY: help db storage mq down migrate run-api run-frontend test lint
 
 help: ## Show this list
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -18,6 +18,9 @@ db: ## Start Postgres (localhost:5433), wait until it accepts connections
 
 storage: ## Start MinIO (S3 API localhost:9000, console localhost:9001)
 	$(COMPOSE) up -d storage
+
+mq: ## Start RabbitMQ (management UI on localhost:15672)
+	$(COMPOSE) up -d mq
 
 down: ## Stop all services, or one: SERVICE=db (data is kept)
 	$(COMPOSE) down $(SERVICE)

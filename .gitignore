@@ -7,3 +7,9 @@ __pycache__/
 node_modules/
 .next/
 notes/
+
+# IDE settings
+.idea/
+
+# The assignment brief (Gnani's document, not ours to publish)
+assignment-doc/

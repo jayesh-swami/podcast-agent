@@ -1,6 +1,6 @@
-from datetime import date
+from datetime import date, datetime
 
-from sqlalchemy import Enum, ForeignKey, String, UniqueConstraint
+from sqlalchemy import DateTime, Enum, ForeignKey, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -19,6 +19,7 @@ class Episode(Base, AuditMixin):
     # No separate index: the unique constraint below starts with briefing_id.
     briefing_id: Mapped[int] = mapped_column(ForeignKey("briefings.id", ondelete="CASCADE"))
     episode_date: Mapped[date]  # the local date in the briefing's timezone
+    deliver_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # when to email it
     status: Mapped[EpisodeStatus] = mapped_column(
         # Store the values ("pending"), not the member names, so SQL reads naturally.
         Enum(
@@ -33,3 +34,7 @@ class Episode(Base, AuditMixin):
     sources: Mapped[list[dict] | None] = mapped_column(JSONB)  # [{title, url, published}]
     audio_key: Mapped[str | None] = mapped_column(String(200))  # object key in the bucket
     error: Mapped[str | None]
+    # Times the scheduler re-queued this episode; it gives up at MAX_ATTEMPTS.
+    attempts: Mapped[int] = mapped_column(default=0, server_default="0")
+    email_queued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    emailed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

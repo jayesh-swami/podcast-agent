@@ -1,4 +1,6 @@
-from sqlalchemy import select
+from datetime import datetime
+
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from podcast_agent.api.db.models import User
@@ -14,6 +16,11 @@ class UserRepository:
         user = User(email=email.lower(), password_hash=password_hash)
         self.session.add(user)
         return user
+
+    def count_created_since(self, since: datetime) -> int:
+        return self.session.scalar(
+            select(func.count()).select_from(User).where(User.created_at >= since)
+        )
 
     def get(self, user_id: int) -> User | None:
         return self.session.get(User, user_id)

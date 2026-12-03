@@ -1,6 +1,9 @@
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy.exc import IntegrityError
 
+from podcast_agent.api.constants import MAX_SIGNUPS_PER_DAY
 from podcast_agent.api.db.repositories import UserRepository
 from podcast_agent.api.dependencies import CurrentUser, DbSession
 from podcast_agent.api.schema import Credentials, UserOut
@@ -16,7 +19,14 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/signup", status_code=201)
 def signup(creds: Credentials, session: DbSession, response: Response) -> UserOut:
-    user = UserRepository(session).add(creds.email, hash_password(creds.password))
+    repo = UserRepository(session)
+    # Days in UTC. Like the briefing cap, two parallel requests could both pass.
+    midnight = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    if repo.count_created_since(midnight) >= MAX_SIGNUPS_PER_DAY:
+        raise HTTPException(
+            status_code=429, detail="Sign-ups are full for today, try again tomorrow"
+        )
+    user = repo.add(creds.email, hash_password(creds.password))
     try:
         session.commit()
     except IntegrityError:  # the unique email; checked by the database, so no race

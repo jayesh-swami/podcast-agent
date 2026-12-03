@@ -70,7 +70,7 @@ run-mailer: ## Run a mailer; PROVIDERS=fake logs instead of sending
 run-frontend: ## Run the Next.js dev server (localhost:3000, forwards /api to run-api)
 	cd podcast_agent/frontend && npm run dev
 
-test: ## Run the unit tests
+test: db ## Run the tests (the API tests use a separate database on the local Postgres)
 	uv run pytest
 
 lint: ## Lint and format check

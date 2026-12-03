@@ -12,6 +12,32 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    # The API tests need Postgres; they create their own <POSTGRES_DB>_test database
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: podcast
+          POSTGRES_PASSWORD: podcast
+          POSTGRES_DB: podcast
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 15
+    # Settings the code reads at import. Only Postgres is real; nothing else is called.
+    env:
+      POSTGRES_USER: podcast
+      POSTGRES_PASSWORD: podcast
+      POSTGRES_DB: podcast
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: 5432
+      S3_ENDPOINT_URL: http://localhost:9000
+      S3_ACCESS_KEY: unused
+      S3_SECRET_KEY: unused
+      S3_BUCKET: unused
+      RABBITMQ_USER: unused
+      RABBITMQ_PASSWORD: unused
+      RABBITMQ_HOST: localhost
+      RABBITMQ_PORT: 5672
+      JWT_SECRET: ci-only-secret
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v7  # reads .python-version

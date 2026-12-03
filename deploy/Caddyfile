@@ -1,0 +1,4 @@
+# The frontend forwards /api to FastAPI, so Caddy only needs the frontend.
+{$DOMAIN} {
+	reverse_proxy frontend:3000
+}

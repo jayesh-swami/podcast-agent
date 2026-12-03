@@ -3,13 +3,27 @@
 
 # The compose file lives in deploy/; the repo root stays the project directory, so .env resolves.
 COMPOSE ?= podman compose -f deploy/docker-compose.yml --project-directory .
+# make up RESEARCH=4 MAILER=2 PROVIDERS=fake: copies per worker, and fake APIs for load tests.
+# TTS stays 1 with the real Gnani API (one request at a time); more only with PROVIDERS=fake.
+RESEARCH ?= 1
+TTS ?= 1
+MAILER ?= 1
+PROVIDERS ?= real
 
 .DEFAULT_GOAL := help
-.PHONY: help db storage mq down migrate run-api run-scheduler run-research run-tts run-mailer run-frontend test lint
+.PHONY: help up build db storage mq down migrate run-api run-scheduler run-research run-tts run-mailer run-frontend test lint
 
 help: ## Show this list
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | \
 		awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
+
+up: build ## Build and start everything; RESEARCH=N TTS=N MAILER=N PROVIDERS=real|fake
+	PROVIDERS=$(PROVIDERS) $(COMPOSE) up -d \
+		--scale research=$(RESEARCH) --scale tts=$(TTS) --scale mailer=$(MAILER)
+
+build: ## Build the app and frontend images
+	podman build -f deploy/app.Dockerfile -t podcast-agent-app .
+	podman build -f deploy/frontend.Dockerfile -t podcast-agent-frontend .
 
 db: ## Start Postgres (localhost:5433), wait until it accepts connections
 	$(COMPOSE) up -d db

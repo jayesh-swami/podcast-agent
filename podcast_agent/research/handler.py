@@ -22,7 +22,7 @@ def handle(episode_id: int) -> str | None:
     the consumer passes the episode on."""
     with SessionLocal() as session:
         row = session.execute(
-            select(Episode.status, Episode.script, Briefing.topic)
+            select(Episode.status, Episode.script, Briefing.topic, Briefing.category)
             .join(Briefing)
             .where(Episode.id == episode_id)
         ).one_or_none()
@@ -30,7 +30,7 @@ def handle(episode_id: int) -> str | None:
         return None  # deleted with its briefing, or already done or failed
     if row.script is None:
         try:
-            sources = search_news(row.topic)
+            sources = search_news(row.topic, row.category)
             script = write_script(row.topic, sources)
         except Exception as exc:
             _save_error(episode_id, exc)

@@ -4,6 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from podcast_agent.api.db.models import Briefing
+from podcast_agent.common.enums import Category
 from podcast_agent.common.schedule import next_run_at
 
 
@@ -13,10 +14,13 @@ class BriefingRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
-    def add(self, user_id: int, topic: str, daily_time: time, timezone: str) -> Briefing:
+    def add(
+        self, user_id: int, topic: str, category: Category, daily_time: time, timezone: str
+    ) -> Briefing:
         briefing = Briefing(
             user_id=user_id,
             topic=topic,
+            category=category,
             daily_time=daily_time,
             timezone=timezone,
             next_run_at=next_run_at(daily_time, timezone, datetime.now(UTC)),

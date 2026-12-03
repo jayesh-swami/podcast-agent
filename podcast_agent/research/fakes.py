@@ -7,7 +7,7 @@ SEARCH_SECONDS = 3
 WRITE_SECONDS = 5
 
 
-def search(topic: str) -> list[dict]:
+def search(topic: str, category: str) -> list[dict]:
     time.sleep(SEARCH_SECONDS)
     return [
         {

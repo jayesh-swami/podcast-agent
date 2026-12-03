@@ -17,7 +17,7 @@ def create_briefing(req: BriefingCreate, user: CurrentUser, session: DbSession) 
         raise HTTPException(
             status_code=409, detail=f"At most {MAX_BRIEFINGS_PER_USER} briefings per user"
         )
-    briefing = repo.add(user.id, req.topic, req.daily_time, req.timezone)
+    briefing = repo.add(user.id, req.topic, req.category, req.daily_time, req.timezone)
     session.commit()
     return BriefingOut.model_validate(briefing)
 

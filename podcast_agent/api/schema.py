@@ -5,7 +5,7 @@ from zoneinfo import available_timezones
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
 from podcast_agent.api.constants import MAX_TOPIC_LENGTH, MIN_PASSWORD_LENGTH
-from podcast_agent.common.enums import EpisodeStatus
+from podcast_agent.common.enums import Category, EpisodeStatus
 
 TIMEZONES = available_timezones()
 
@@ -42,6 +42,7 @@ class BriefingCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     topic: Topic
+    category: Category = Category.GENERAL
     daily_time: time = Field(description="Local time of day, e.g. 08:00")
     timezone: Timezone = "Asia/Kolkata"
 
@@ -51,6 +52,7 @@ class BriefingOut(BaseModel):
 
     id: int
     topic: str
+    category: Category
     daily_time: time
     timezone: str
     next_run_at: datetime

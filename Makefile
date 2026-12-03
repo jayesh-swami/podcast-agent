@@ -1,8 +1,10 @@
 # podcast-agent Makefile. Run `make` to see all targets.
 # Recipes must be indented with tabs, not spaces.
 
+# podman locally; the server uses docker (make up ENGINE=docker).
+ENGINE ?= podman
 # The compose file lives in deploy/; the repo root stays the project directory, so .env resolves.
-COMPOSE ?= podman compose -f deploy/docker-compose.yml --project-directory .
+COMPOSE ?= $(ENGINE) compose -f deploy/docker-compose.yml --project-directory .
 # make up RESEARCH=4 MAILER=2 PROVIDERS=fake: copies per worker, and fake APIs for load tests.
 # TTS stays 1 with the real Gnani API (one request at a time); more only with PROVIDERS=fake.
 # RESEARCH_CONCURRENCY=8 / TTS_CONCURRENCY=1 / MAILER_CONCURRENCY=4: messages each copy handles at once.
@@ -27,8 +29,8 @@ up: build ## Build and start everything; RESEARCH=N TTS=N MAILER=N PROVIDERS=rea
 		--scale research=$(RESEARCH) --scale tts=$(TTS) --scale mailer=$(MAILER)
 
 build: ## Build the app and frontend images
-	podman build -f deploy/app.Dockerfile -t podcast-agent-app .
-	podman build -f deploy/frontend.Dockerfile -t podcast-agent-frontend .
+	$(ENGINE) build -f deploy/app.Dockerfile -t localhost/podcast-agent-app .
+	$(ENGINE) build -f deploy/frontend.Dockerfile -t localhost/podcast-agent-frontend .
 
 db: ## Start Postgres (localhost:5433), wait until it accepts connections
 	$(COMPOSE) up -d db

@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 
-import { Button, ErrorText, Input } from "@/components/ui";
+import { Button, ErrorText, Input, Select } from "@/components/ui";
 import { ApiError, post } from "@/lib/api";
+import type { Category } from "@/lib/types";
 
 export default function BriefingForm({ onCreated }: { onCreated: () => void }) {
   const [topic, setTopic] = useState("");
+  const [category, setCategory] = useState<Category>("general");
   const [time, setTime] = useState("08:00");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -18,6 +20,7 @@ export default function BriefingForm({ onCreated }: { onCreated: () => void }) {
     try {
       await post("/briefings", {
         topic,
+        category,
         daily_time: time,
         // The browser's own timezone, so "08:00" means 08:00 where the user is.
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -43,6 +46,15 @@ export default function BriefingForm({ onCreated }: { onCreated: () => void }) {
           maxLength={500}
           required
         />
+        <Select
+          value={category}
+          onChange={(e) => setCategory(e.target.value as Category)}
+          title="Which kind of sources to search"
+        >
+          <option value="general">General</option>
+          <option value="news">News</option>
+          <option value="finance">Finance</option>
+        </Select>
         <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
         <Button disabled={busy}>Add</Button>
       </form>

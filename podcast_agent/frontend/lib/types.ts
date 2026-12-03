@@ -2,9 +2,13 @@
 
 export type User = { id: number; email: string };
 
+// Which kind of sources the research searches (Tavily's search topics)
+export type Category = "news" | "finance" | "general";
+
 export type Briefing = {
   id: number;
   topic: string;
+  category: Category;
   daily_time: string; // "08:00:00", local to `timezone`
   timezone: string;
   next_run_at: string; // ISO, UTC

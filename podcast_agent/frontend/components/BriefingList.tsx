@@ -28,7 +28,8 @@ export default function BriefingList({
           <div>
             <div>{b.topic}</div>
             <div className={mutedClass}>
-              Daily at {b.daily_time.slice(0, 5)} ({b.timezone}) · next{" "}
+              <span className="capitalize">{b.category}</span> · daily at{" "}
+              {b.daily_time.slice(0, 5)} ({b.timezone}) · next{" "}
               {new Date(b.next_run_at).toLocaleString(undefined, {
                 weekday: "short",
                 hour: "2-digit",

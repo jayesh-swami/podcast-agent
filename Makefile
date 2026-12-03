@@ -5,12 +5,13 @@
 COMPOSE ?= podman compose -f deploy/docker-compose.yml --project-directory .
 # make up RESEARCH=4 MAILER=2 PROVIDERS=fake: copies per worker, and fake APIs for load tests.
 # TTS stays 1 with the real Gnani API (one request at a time); more only with PROVIDERS=fake.
-# RESEARCH_CONCURRENCY=8 / MAILER_CONCURRENCY=4: messages each copy handles at once.
+# RESEARCH_CONCURRENCY=8 / TTS_CONCURRENCY=1 / MAILER_CONCURRENCY=4: messages each copy handles at once.
 RESEARCH ?= 1
 TTS ?= 1
 MAILER ?= 1
 PROVIDERS ?= real
 RESEARCH_CONCURRENCY ?= 8
+TTS_CONCURRENCY ?= 1
 MAILER_CONCURRENCY ?= 4
 
 .DEFAULT_GOAL := help
@@ -21,7 +22,7 @@ help: ## Show this list
 		awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
 
 up: build ## Build and start everything; RESEARCH=N TTS=N MAILER=N PROVIDERS=real|fake, *_CONCURRENCY=N
-	PROVIDERS=$(PROVIDERS) RESEARCH_CONCURRENCY=$(RESEARCH_CONCURRENCY) \
+	PROVIDERS=$(PROVIDERS) RESEARCH_CONCURRENCY=$(RESEARCH_CONCURRENCY) TTS_CONCURRENCY=$(TTS_CONCURRENCY) \
 	MAILER_CONCURRENCY=$(MAILER_CONCURRENCY) $(COMPOSE) up -d \
 		--scale research=$(RESEARCH) --scale tts=$(TTS) --scale mailer=$(MAILER)
 

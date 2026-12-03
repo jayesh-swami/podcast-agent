@@ -78,7 +78,11 @@ services:
     image: localhost/podcast-agent-app
     command: ["uv", "run", "--no-sync", "python", "-m", "podcast_agent.tts"]
     env_file: .env
-    environment: *in-compose
+    environment:
+      <<: *in-compose
+      # 1 for Gnani's REST API. More only with PROVIDERS=fake, standing in for its
+      # WebSocket API (20 connections at once on the current plan).
+      CONCURRENCY: ${TTS_CONCURRENCY:-1}
     depends_on: [api, mq, storage]
     restart: unless-stopped
 

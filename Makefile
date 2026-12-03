@@ -5,7 +5,7 @@
 COMPOSE ?= podman compose -f deploy/docker-compose.yml --project-directory .
 
 .DEFAULT_GOAL := help
-.PHONY: help db storage mq down migrate run-api run-scheduler run-research run-tts run-frontend test lint
+.PHONY: help db storage mq down migrate run-api run-scheduler run-research run-tts run-mailer run-frontend test lint
 
 help: ## Show this list
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -39,6 +39,9 @@ run-research: ## Run a research worker; PROVIDERS=fake for no API calls
 
 run-tts: ## Run the TTS worker (one copy only); PROVIDERS=fake for no API calls
 	$(if $(PROVIDERS),PROVIDERS=$(PROVIDERS)) uv run python -m podcast_agent.tts
+
+run-mailer: ## Run a mailer; PROVIDERS=fake logs instead of sending
+	$(if $(PROVIDERS),PROVIDERS=$(PROVIDERS)) uv run python -m podcast_agent.mailer
 
 run-frontend: ## Run the Next.js dev server (localhost:3000, forwards /api to run-api)
 	cd podcast_agent/frontend && npm run dev

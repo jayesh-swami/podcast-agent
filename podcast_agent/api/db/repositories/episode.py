@@ -17,5 +17,15 @@ class EpisodeRepository:
         query = self._owned_by(user_id).order_by(Episode.id.desc()).limit(limit)
         return list(self.session.scalars(query))
 
+    def list_for_briefing(self, briefing_id: int, user_id: int, limit: int = 100) -> list[Episode]:
+        """Newest first."""
+        query = (
+            self._owned_by(user_id)
+            .where(Episode.briefing_id == briefing_id)
+            .order_by(Episode.episode_date.desc())
+            .limit(limit)
+        )
+        return list(self.session.scalars(query))
+
     def get_for_user(self, episode_id: int, user_id: int) -> Episode | None:
         return self.session.scalar(self._owned_by(user_id).where(Episode.id == episode_id))

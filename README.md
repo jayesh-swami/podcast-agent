@@ -105,7 +105,7 @@ Each search uses Tavily with the briefing's category (general, news or finance),
 - **Gemini as a stand-in LLM.** `LLM_PROVIDER=gemini` runs the agent and the writer on Google's Gemini (`GEMINI_MODEL`, by default `gemini-3.5-flash-lite`) through the same OpenAI-compatible client, for when Evon's quota is used up. The prompts were tuned on Evon. Gemini's thinking can't be turned off, so it runs at its lowest level. In one run on the same sources (4 found by the agent), `gemini-3.5-flash-lite` wrote 4,952 characters (about 5.7 minutes) in 3.2 s and `gemini-3.1-flash-lite` 3,756 (about 4.3 minutes), both clean prose. One run each, so not yet a comparison.
 - **Gnani TTS runs one REST request at a time,** about 4 episodes a minute (see above).
 - **Quotas,** because the public deployment spends my credits: 3 briefings per account and 10 new accounts a day.
-- **The agent only plans the research.** Writing and voicing run in a fixed order after it, which keeps an episode's cost and retries predictable. It hasn't had an end-to-end run on the real APIs yet: its first two real runs searched as intended and then hit Evon's daily quota.
+- **The agent only plans the research.** Writing and voicing run in a fixed order after it, which keeps an episode's cost and retries predictable. On Evon, its first two runs searched as intended and then hit the daily quota. On Gemini it has run end to end on the live deployment, from the agent's search to the voiced episode.
 
 ## Running it
 

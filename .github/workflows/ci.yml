@@ -43,6 +43,10 @@ jobs:
       - uses: astral-sh/setup-uv@v7  # reads .python-version
       - run: uv sync --all-groups --locked
       - run: make lint
+      # Migrations apply to an empty database and match the models (the API tests build
+      # their tables from the models, so this is what checks the migrations)
+      - run: uv run alembic -c podcast_agent/api/alembic.ini upgrade head
+      - run: uv run alembic -c podcast_agent/api/alembic.ini check
       - run: uv run pytest  # not `make test`: that starts Postgres with compose, CI has a service
 
   frontend:

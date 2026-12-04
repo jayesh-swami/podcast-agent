@@ -43,7 +43,7 @@ jobs:
       - uses: astral-sh/setup-uv@v7  # reads .python-version
       - run: uv sync --all-groups --locked
       - run: make lint
-      - run: make test
+      - run: uv run pytest  # not `make test`: that starts Postgres with compose, CI has a service
 
   frontend:
     runs-on: ubuntu-latest

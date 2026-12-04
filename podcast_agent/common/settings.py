@@ -31,6 +31,9 @@ class CommonSettings(BaseSettings):
 
     # Messages a worker process handles at once (RabbitMQ prefetch, one thread each).
     concurrency: int = 1
+    # Workers: fakes instead of Tavily, the LLM, Gnani TTS and Gmail, after the measured
+    # delays. For load tests and local development, no API calls or cost.
+    fake_apis: bool = False
 
     @property
     def database_url(self) -> URL:

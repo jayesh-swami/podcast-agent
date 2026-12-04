@@ -48,7 +48,7 @@ services:
       POSTGRES_PORT: "5432"
       S3_ENDPOINT_URL: http://storage:9000
       RABBITMQ_HOST: mq
-      PROVIDERS: ${PROVIDERS:-real}
+      FAKE_APIS: ${FAKE_APIS:-false}
     ports:
       - "127.0.0.1:8000:8000"
     depends_on: [db, storage]
@@ -80,7 +80,7 @@ services:
     env_file: .env
     environment:
       <<: *in-compose
-      # 1 for Gnani's REST API. More only with PROVIDERS=fake, standing in for its
+      # 1 for Gnani's REST API. More only with FAKE_APIS=true, standing in for its
       # WebSocket API (20 connections at once on the current plan).
       CONCURRENCY: ${TTS_CONCURRENCY:-1}
     depends_on: [api, mq, storage]

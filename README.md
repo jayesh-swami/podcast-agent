@@ -63,7 +63,7 @@ sequenceDiagram
 - **Each user sees only their own data.** Sign-in is a signed JWT in an httpOnly cookie. Every query is filtered by the owner, and another user's briefing or episode answers 404, so it isn't even revealed to exist.
 - **A small research agent.** The LLM gets a `search` tool and the topic, chooses its own queries, sees titles and snippets of what each search found, and decides whether to search again or stop, at most 3 times. Tavily runs the searches, and the writer then gets the full text of everything found. If it calls no tool, the topic itself is searched. It is an `AgentSearcher` implementing the same `Searcher` interface, so the handler didn't change.
 - **Two LLMs, one client.** Evon and Gemini both offer an OpenAI-compatible chat API, so `research/llm.py` has one client with a preset for each, and `LLM_PROVIDER=evon|gemini` picks one for the agent and the writer. **The live deployment runs on Gemini** (`gemini-3.5-flash-lite`, set with `GEMINI_MODEL`), because Evon's daily token quota ran out during development. Evon is one setting away. Gemini's thinking can't be turned off, so it runs at its lowest level, without an output cap. In one run on the same sources (4 found by the agent), `gemini-3.5-flash-lite` wrote 4,952 characters (about 5.7 minutes) in 3.2 s and `gemini-3.1-flash-lite` 3,756 (about 4.3 minutes), both clean prose. One run each, so not yet a comparison.
-- **Every paid API behind a small interface.** `Searcher`, `ScriptWriter`, `Synthesizer` and `EmailSender` each have a real and a fake implementation, chosen at start-up. `PROVIDERS=fake` swaps Tavily, Evon, Gnani TTS and SMTP for fakes with the measured latencies, so the whole pipeline runs and is load tested without spending credits.
+- **Every paid API behind a small interface.** `Searcher`, `ScriptWriter`, `Synthesizer` and `EmailSender` each have a real and a fake implementation, chosen at start-up. `FAKE_APIS=true` swaps Tavily, Evon, Gnani TTS and SMTP for fakes with the measured latencies, so the whole pipeline runs and is load tested without spending credits.
 - **Metrics.** The API serves `/metrics` (users, briefings, episodes by status, generation time, email delay, read from Postgres) and Prometheus scrapes RabbitMQ's queue depths. A provisioned Grafana dashboard shows where the backlog sits.
 
 ## Load tests
@@ -121,7 +121,7 @@ Then open http://localhost:3000 for the app and http://localhost:3001 for the Gr
 Without spending credits, with more workers, and a load test:
 
 ```sh
-make up PROVIDERS=fake RESEARCH_CONCURRENCY=16 TTS_CONCURRENCY=20   # run 7
+make up FAKE_APIS=true RESEARCH_CONCURRENCY=16 TTS_CONCURRENCY=20   # run 7
 uv run python scripts/load.py --briefings 100
 ```
 

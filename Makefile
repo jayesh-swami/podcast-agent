@@ -5,13 +5,13 @@
 ENGINE ?= podman
 # The compose file lives in deploy/; the repo root stays the project directory, so .env resolves.
 COMPOSE ?= $(ENGINE) compose -f deploy/docker-compose.yml --project-directory .
-# make up RESEARCH=4 MAILER=2 PROVIDERS=fake: copies per worker, and fake APIs for load tests.
-# TTS stays 1 with the real Gnani API (one request at a time); more only with PROVIDERS=fake.
+# make up RESEARCH=4 MAILER=2 FAKE_APIS=true: copies per worker, and fake APIs for load tests.
+# TTS stays 1 with the real Gnani API (one request at a time); more only with FAKE_APIS=true.
 # RESEARCH_CONCURRENCY=8 / TTS_CONCURRENCY=1 / MAILER_CONCURRENCY=4: messages each copy handles at once.
 RESEARCH ?= 1
 TTS ?= 1
 MAILER ?= 1
-PROVIDERS ?= real
+FAKE_APIS ?= false
 RESEARCH_CONCURRENCY ?= 8
 TTS_CONCURRENCY ?= 1
 MAILER_CONCURRENCY ?= 4
@@ -23,8 +23,8 @@ help: ## Show this list
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | \
 		awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
 
-up: build ## Build and start everything; RESEARCH=N TTS=N MAILER=N PROVIDERS=real|fake, *_CONCURRENCY=N
-	PROVIDERS=$(PROVIDERS) RESEARCH_CONCURRENCY=$(RESEARCH_CONCURRENCY) TTS_CONCURRENCY=$(TTS_CONCURRENCY) \
+up: build ## Build and start everything; RESEARCH=N TTS=N MAILER=N FAKE_APIS=true|false, *_CONCURRENCY=N
+	FAKE_APIS=$(FAKE_APIS) RESEARCH_CONCURRENCY=$(RESEARCH_CONCURRENCY) TTS_CONCURRENCY=$(TTS_CONCURRENCY) \
 	MAILER_CONCURRENCY=$(MAILER_CONCURRENCY) $(COMPOSE) up -d \
 		--scale research=$(RESEARCH) --scale tts=$(TTS) --scale mailer=$(MAILER)
 
@@ -58,14 +58,14 @@ run-api: ## Run the API with reload (localhost:8000, docs at /docs)
 run-scheduler: ## Run the scheduler (queues due work every 30 s)
 	uv run python -m podcast_agent.scheduler
 
-run-research: ## Run a research worker; PROVIDERS=fake for no API calls
-	$(if $(PROVIDERS),PROVIDERS=$(PROVIDERS)) uv run python -m podcast_agent.research
+run-research: ## Run a research worker; FAKE_APIS=true for no API calls
+	FAKE_APIS=$(FAKE_APIS) uv run python -m podcast_agent.research
 
-run-tts: ## Run the TTS worker (one copy only); PROVIDERS=fake for no API calls
-	$(if $(PROVIDERS),PROVIDERS=$(PROVIDERS)) uv run python -m podcast_agent.tts
+run-tts: ## Run the TTS worker (one copy only); FAKE_APIS=true for no API calls
+	FAKE_APIS=$(FAKE_APIS) uv run python -m podcast_agent.tts
 
-run-mailer: ## Run a mailer; PROVIDERS=fake logs instead of sending
-	$(if $(PROVIDERS),PROVIDERS=$(PROVIDERS)) uv run python -m podcast_agent.mailer
+run-mailer: ## Run a mailer; FAKE_APIS=true logs instead of sending
+	FAKE_APIS=$(FAKE_APIS) uv run python -m podcast_agent.mailer
 
 run-frontend: ## Run the Next.js dev server (localhost:3000, forwards /api to run-api)
 	cd podcast_agent/frontend && npm run dev

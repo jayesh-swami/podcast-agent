@@ -18,14 +18,14 @@ from podcast_agent.research.writers.llm import LlmWriter
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("research").info(
-    "providers: %s, llm: %s", settings.providers, settings.llm_provider
+    "fake APIs: %s, llm: %s", settings.fake_apis, settings.llm_provider
 )
 
-if settings.providers == "fake":
+if settings.fake_apis:
     searcher, writer = FakeSearcher(), FakeWriter()
 else:
     if settings.llm_provider == "gemini":
-        model = llm.gemini(settings.llm_api_key, settings.gemini_model)
+        model = llm.gemini(settings.gemini_api_key, settings.gemini_model)
     else:
         model = llm.evon(settings.gnani_api_key)
     # The LLM picks the search queries, Tavily runs them

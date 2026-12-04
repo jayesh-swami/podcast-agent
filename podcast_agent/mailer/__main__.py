@@ -12,9 +12,9 @@ from podcast_agent.mailer.senders.smtp import SmtpSender
 from podcast_agent.mailer.settings import settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
-logging.getLogger("mailer").info("providers: %s", settings.providers)
+logging.getLogger("mailer").info("fake APIs: %s", settings.fake_apis)
 
-if settings.providers == "fake":
+if settings.fake_apis:
     sender = FakeSender()
 else:
     sender = SmtpSender(settings.smtp_user, settings.smtp_password, settings.email_from_name)

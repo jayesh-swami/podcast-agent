@@ -15,9 +15,9 @@ from podcast_agent.tts.synthesizers.gnani import GnaniSynthesizer
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
-logging.getLogger("tts").info("providers: %s", settings.providers)
+logging.getLogger("tts").info("fake APIs: %s", settings.fake_apis)
 
-if settings.providers == "fake":
+if settings.fake_apis:
     synthesizer = FakeSynthesizer()
 else:
     synthesizer = GnaniSynthesizer(settings.gnani_api_key, settings.tts_voice)

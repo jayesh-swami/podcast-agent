@@ -1,6 +1,6 @@
 """Load test: N briefings due at the same moment, then time every episode.
 
-Start the stack with fake APIs first, e.g. `make up PROVIDERS=fake RESEARCH=2`, then
+Start the stack with fake APIs first, e.g. `make up FAKE_APIS=true RESEARCH=2`, then
     uv run python scripts/load.py --briefings 50
 
 It inserts N test users with one briefing each, due now (straight into Postgres: this

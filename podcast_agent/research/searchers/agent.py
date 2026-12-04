@@ -1,4 +1,4 @@
-"""A research agent: Evon picks its own search queries with a search tool, looks at the
+"""A research agent: the LLM (Evon or Gemini) picks its own search queries with a search tool, looks at the
 results and decides whether to search again, at most MAX_SEARCHES times. Another
 Searcher (Tavily) runs each search. If Evon calls no tool, the topic itself is searched,
 as without the agent."""
@@ -7,7 +7,7 @@ import json
 import logging
 from datetime import date
 
-from podcast_agent.research import evon
+from podcast_agent.research.llm import LlmClient
 from podcast_agent.research.searcher import Searcher, Source
 
 logger = logging.getLogger("research")
@@ -41,12 +41,12 @@ SEARCH_TOOL = {
 
 
 class AgentSearcher(Searcher):
-    def __init__(self, api_key: str, searcher: Searcher) -> None:
-        self._api_key = api_key
+    def __init__(self, llm: LlmClient, searcher: Searcher) -> None:
+        self._llm = llm
         self._searcher = searcher
 
     def search(self, topic: str, category: str) -> list[Source]:
-        """Ask Evon -> run the searches it calls -> show it the results -> repeat until
+        """Ask the LLM -> run the searches it calls -> show it the results -> repeat until
         it stops or MAX_SEARCHES is reached."""
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT.format(today=date.today().isoformat())},
@@ -75,14 +75,13 @@ class AgentSearcher(Searcher):
         return list(found.values())
 
     def _ask(self, messages: list[dict]) -> dict:
-        """One Evon turn with the search tool: its message, with any tool calls."""
+        """One LLM turn with the search tool: its message, with any tool calls."""
         payload = {
             "messages": messages,
             "tools": [SEARCH_TOOL],
             "max_tokens": 300,  # a tool call or "DONE"
-            "reasoning_effort": "none",  # see writers/evon.py
         }
-        return evon.chat(self._api_key, payload, timeout=60)["message"]
+        return self._llm.chat(payload, timeout=60)["message"]
 
 
 def _query(call: dict, default: str) -> str:

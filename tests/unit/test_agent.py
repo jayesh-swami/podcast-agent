@@ -23,7 +23,7 @@ class ScriptedAgent(AgentSearcher):
     """Evon's replies are given in advance, one per turn."""
 
     def __init__(self, replies: list[dict]) -> None:
-        super().__init__(api_key="unused", searcher=RecordingSearcher())
+        super().__init__(llm=None, searcher=RecordingSearcher())
         self.replies = replies
         self.turns = 0
 

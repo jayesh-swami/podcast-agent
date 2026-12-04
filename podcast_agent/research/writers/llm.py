@@ -1,13 +1,14 @@
-"""Gnani's Evon LLM turns the sources into a spoken briefing.
+"""The LLM (Evon or Gemini) turns the sources into a spoken briefing. The prompt was
+tuned on Evon.
 
-What we measured (see the README): Evon follows a length or a structure only loosely,
+What we measured on Evon (see the README): Evon follows a length or a structure only loosely,
 mirrors the prompt's format (bulleted instructions came back as bullets or were copied
 into the script) and once fell into a loop repeating one line. So the instructions are
 prose with the data in tags, and a looping script is rejected instead of being voiced.
 A short script stays short: asking for more length on thin sources made Evon pad.
 """
 
-from podcast_agent.research import evon
+from podcast_agent.research.llm import LlmClient
 from podcast_agent.research.script_writer import ScriptWriter
 from podcast_agent.research.searcher import Source
 
@@ -36,9 +37,9 @@ class ScriptError(Exception):
     """The writer returned a broken script; the episode is retried later."""
 
 
-class EvonWriter(ScriptWriter):
-    def __init__(self, api_key: str) -> None:
-        self._api_key = api_key
+class LlmWriter(ScriptWriter):
+    def __init__(self, llm: LlmClient) -> None:
+        self._llm = llm
 
     def write(self, topic: str, sources: list[Source]) -> str:
         """Often shorter than five minutes: see the module docstring."""
@@ -48,10 +49,8 @@ class EvonWriter(ScriptWriter):
                 {"role": "user", "content": _user_prompt(topic, sources)},
             ],
             "max_tokens": 2000,  # a five-minute script is ~1,100 tokens
-            # Off: with reasoning on, Evon spent all its tokens thinking and wrote nothing
-            "reasoning_effort": "none",
         }
-        choice = evon.chat(self._api_key, payload, timeout=120)
+        choice = self._llm.chat(payload, timeout=120)
         script = clean(choice["message"]["content"])
         # Don't pay TTS for a script that was cut off or is stuck repeating a line
         if choice.get("finish_reason") == "length" or has_repeated_lines(script):

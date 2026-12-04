@@ -142,9 +142,9 @@ The API tests cover sign-up, sign-in and sign-out, both quotas, briefing categor
 - **Better research.** Rewrite the topic into search queries before searching (the query is now the main limit on source quality), let the model ask for follow-up searches, and plan the script story by story so its length is set in code.
 - **An eval set.** 5 to 10 fixed topics with saved sources and automatic checks (length, repeated lines, echoed instructions, off-topic stories), to compare prompts, other models and other search providers on the same input.
 - **Backoff on 429** for Evon, and a daily episode cap per user.
-- **Failure tests,** like gemm-queue's: kill a worker mid-task, restart RabbitMQ and Postgres, stop the scheduler, and check that every briefing still gets one episode.
+- **Failure tests.** Kill a worker mid-task, restart RabbitMQ and Postgres, stop the scheduler, and check that every briefing still gets one episode.
 - **Older audio.** Move episodes older than a few days to a smaller format or a colder storage class with an S3 lifecycle rule.
-- **Pull-based deploys.** A timer on the VM pulls new images from GHCR after CI passes.
+- **Kubernetes with autoscaling.** One Deployment per service, with the research, TTS and mailer workers scaled on their queue's depth (KEDA's RabbitMQ scaler) instead of CPU, since a backlog is what shows a stage is short of workers. The TTS maximum stays at what Gnani's plan allows. Managed Postgres and S3, CI pushing images and rolling them out.
 
 ## Layout
 
@@ -160,3 +160,9 @@ deploy/                    docker-compose.yml, Dockerfiles, Caddy, Prometheus an
 scripts/                   load test and API smoke tests
 tests/                     unit/ and api/
 ```
+
+## A moonshot idea: reuse research and audio story by story
+
+The next step above reuses a whole episode when two topics match. This goes further. Store what Tavily returns as stories, each with its text, its script paragraph and its mp3 chunk, and embed them by topic. For a new briefing, search the stories already made for that day and reuse the ones that fit. Only the missing stories are researched, written and voiced, and the episode is stitched together from old and new chunks, which works because mp3 chunks join by appending bytes.
+
+TTS is billed per character, so every reused chunk is voice that isn't paid for again, and fewer searches and LLM calls are needed too. How much it saves depends on how often users ask about the same news, which needs real usage to measure. It is also the hardest part to get right: matching stories to topics well enough, and keeping the joins between chunks smooth (the greeting and the links between stories would still be new for each listener).

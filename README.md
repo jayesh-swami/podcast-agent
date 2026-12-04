@@ -62,7 +62,7 @@ sequenceDiagram
 - **Quorum queues and a dead-letter queue.** A message that keeps crashing its worker goes to `podcast.dead` after 3 deliveries instead of looping.
 - **Each user sees only their own data.** Sign-in is a signed JWT in an httpOnly cookie. Every query is filtered by the owner, and another user's briefing or episode answers 404, so it isn't even revealed to exist.
 - **A small research agent.** The LLM gets a `search` tool and the topic, chooses its own queries, sees titles and snippets of what each search found, and decides whether to search again or stop, at most 3 times. Tavily runs the searches, and the writer then gets the full text of everything found. If it calls no tool, the topic itself is searched. It is an `AgentSearcher` implementing the same `Searcher` interface, so the handler didn't change.
-- **Two LLMs, one client.** Evon and Gemini both offer an OpenAI-compatible chat API, so `research/llm.py` has one client with a preset for each, and `LLM_PROVIDER=evon|gemini` picks one for the agent and the writer. **The live deployment runs on Gemini** (`gemini-3.5-flash-lite`, set with `GEMINI_MODEL`), because Evon's daily token quota ran out during development. Evon is one setting away. Gemini's thinking can't be turned off, so it runs at its lowest level, without an output cap. In one run on the same sources (4 found by the agent), `gemini-3.5-flash-lite` wrote 4,952 characters (about 5.7 minutes) in 3.2 s and `gemini-3.1-flash-lite` 3,756 (about 4.3 minutes), both clean prose. One run each, so not yet a comparison.
+- **Two LLMs, one client.** Evon and Gemini both offer an OpenAI-compatible chat API, so `research/llm.py` has one client with a preset for each, and `LLM_PROVIDER=evon|gemini` picks one for the agent and the writer. **The live deployment runs on Gemini** (`gemini-3.5-flash-lite`, set with `GEMINI_MODEL`), because Evon's daily token quota ran out during development. Evon is one setting away. Gemini's thinking can't be turned off, so it runs at its lowest level, without an output cap. How the two compare on scripts is under [Script quality](#script-quality).
 - **Every paid API behind a small interface.** `Searcher`, `ScriptWriter`, `Synthesizer` and `EmailSender` each have a real and a fake implementation, chosen at start-up. `FAKE_APIS=true` swaps Tavily, Evon, Gnani TTS and SMTP for fakes with the measured latencies, so the whole pipeline runs and is load tested without spending credits.
 - **Metrics.** The API serves `/metrics` (users, briefings, episodes by status, generation time, email delay, read from Postgres) and Prometheus scrapes RabbitMQ's queue depths. A provisioned Grafana dashboard shows where the backlog sits.
 
@@ -88,7 +88,7 @@ On the real APIs, one five-minute episode took 14 s of TTS for 3 chunks and is a
 
 ## Script quality
 
-Writing a reliably five-minute script with Evon turned out to be the weak part. What I measured on the same saved sources (2 to 3 runs per prompt):
+Writing a reliably five-minute script with Evon turned out to be the weak part. What I measured on Evon, on the same saved sources (2 to 3 runs per prompt):
 
 - **Evon follows structure and length loosely.** The same prompt gave 3,841 and 1,713 characters on two runs. Only one of 11 structured-prompt runs was close to five minutes without any problem.
 - **It mirrors the prompt's format.** Instructions written as bullets came back as bullets or were copied into the script. Written as prose, with the topic and sources inside tags, there were no bullets in 3 runs.
@@ -97,6 +97,10 @@ Writing a reliably five-minute script with Evon turned out to be the weak part. 
 - **Asking for a longer script on thin sources made Evon pad** and repeat facts.
 
 So the prompt asks for a structure (a greeting, the five most relevant stories, a closing) instead of a word count, a short episode stays short, and the code rejects a script that was cut off or repeats lines, so no TTS is paid for it and the scheduler retries.
+
+**On Gemini, the same prompt hit the length.** One run each on the same 4 sources: `gemini-3.5-flash-lite` wrote about 5.7 minutes and `gemini-3.1-flash-lite` about 4.3, both clean prose. The live site uses 3.5 Flash-Lite.
+
+**The agent needs today's date.** Without it, Evon once searched for "Bengaluru startup funding 2023", so the agent's prompt starts with "Today is <date>".
 
 Each search uses Tavily with the briefing's category (general, news or finance), the last 24 hours and advanced depth, leaves out social sites (Facebook, Instagram, LinkedIn, Reddit, Quora, Pinterest, TikTok, Threads), drops stubs under 300 characters and orders sources by relevance.
 

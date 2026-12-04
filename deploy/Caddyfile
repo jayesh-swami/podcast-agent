@@ -1,4 +1,6 @@
 # The frontend forwards /api to FastAPI, so Caddy only needs the frontend.
 {$DOMAIN} {
+	# Prometheus scrapes the API inside the compose network; keep the counts private
+	respond /api/metrics* 404
 	reverse_proxy frontend:3000
 }

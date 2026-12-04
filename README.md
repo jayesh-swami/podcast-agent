@@ -140,6 +140,7 @@ The API tests cover sign-up, sign-in and sign-out, both quotas, briefing categor
 
 - **WebSocket TTS.** 20 connections at once instead of one REST request, the change run 7 simulates. Only `tts/gnani.py` and `TTS_CONCURRENCY` change.
 - **Reuse episodes across users.** Embed each topic and look for an episode made in the last 30 minutes on a topic close enough. If there is one, reuse its script and its mp3, with no search, LLM or TTS call. pgvector in the same Postgres is enough at this size.
+- **Language selection.** A language per briefing, so an episode can be in Hindi or another Indian language. Gnani's TTS already takes a language code (we send `en-IN`), and the writer's prompt now asks for English, so the language would go from the briefing into both. The voice and the prompt would need checking per language.
 - **Better research.** Rewrite the topic into search queries before searching (the query is now the main limit on source quality), let the model ask for follow-up searches, and plan the script story by story so its length is set in code.
 - **An eval set.** 5 to 10 fixed topics with saved sources and automatic checks (length, repeated lines, echoed instructions, off-topic stories), to compare prompts, other models and other search providers on the same input.
 - **Backoff on 429** for Evon, and a daily episode cap per user.

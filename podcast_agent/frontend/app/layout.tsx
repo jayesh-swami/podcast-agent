@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import SignOut from "@/components/SignOut";
+import UserMenu from "@/components/UserMenu";
 
 import "./globals.css";
 
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 // Wraps every page. This file is a server component (no "use client"), so the
-// interactive sign-out button lives in its own client component.
+// signed-in account and sign-out link live in a client component.
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
@@ -21,7 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/" className="font-semibold">
               Daily Briefings
             </Link>
-            <SignOut />
+            <UserMenu />
           </div>
         </header>
         <main className="mx-auto max-w-2xl px-4 pt-6 pb-12">{children}</main>

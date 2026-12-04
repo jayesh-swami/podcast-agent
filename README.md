@@ -38,7 +38,7 @@ sequenceDiagram
     S->>DB: briefing due within 30 min: create the day's episode
     S->>Q: episode id on podcast.research
     Q->>R: episode id
-    R->>R: Tavily search (last 24 h), Evon writes the script
+    R->>R: Evon picks the searches (Tavily, last 24 h, up to 3), then writes the script
     R->>DB: save the script
     R->>Q: episode id on podcast.tts
     Q->>T: episode id
@@ -61,6 +61,7 @@ sequenceDiagram
 - **Async workers.** Each worker process keeps `CONCURRENCY` messages in flight (aio-pika, prefetch = concurrency) and runs the blocking handlers in threads. One process does the work of many, see run 6 below.
 - **Quorum queues and a dead-letter queue.** A message that keeps crashing its worker goes to `podcast.dead` after 3 deliveries instead of looping.
 - **Each user sees only their own data.** Sign-in is a signed JWT in an httpOnly cookie. Every query is filtered by the owner, and another user's briefing or episode answers 404, so it isn't even revealed to exist.
+- **A small research agent.** Evon gets a `search` tool and the topic, chooses its own queries, sees titles and snippets of what each search found, and decides whether to search again or stop, at most 3 times. Tavily runs the searches, and the writer then gets the full text of everything found. If Evon calls no tool, the topic itself is searched. It is an `AgentSearcher` implementing the same `Searcher` interface, so the handler didn't change.
 - **Every paid API behind a small interface.** `Searcher`, `ScriptWriter`, `Synthesizer` and `EmailSender` each have a real and a fake implementation, chosen at start-up. `PROVIDERS=fake` swaps Tavily, Evon, Gnani TTS and SMTP for fakes with the measured latencies, so the whole pipeline runs and is load tested without spending credits.
 - **Metrics.** The API serves `/metrics` (users, briefings, episodes by status, generation time, email delay, read from Postgres) and Prometheus scrapes RabbitMQ's queue depths. A provisioned Grafana dashboard shows where the backlog sits.
 
@@ -96,14 +97,14 @@ Writing a reliably five-minute script with Evon turned out to be the weak part. 
 
 So the prompt asks for a structure (a greeting, the five most relevant stories, a closing) instead of a word count, a short episode stays short, and the code rejects a script that was cut off or repeats lines, so no TTS is paid for it and the scheduler retries.
 
-The search uses Tavily with the briefing's category (general, news or finance), the last 24 hours and advanced depth, leaves out social sites (Facebook, Instagram, LinkedIn, Reddit, Quora, Pinterest, TikTok, Threads), drops stubs under 300 characters and orders sources by relevance.
+Each search uses Tavily with the briefing's category (general, news or finance), the last 24 hours and advanced depth, leaves out social sites (Facebook, Instagram, LinkedIn, Reddit, Quora, Pinterest, TikTok, Threads), drops stubs under 300 characters and orders sources by relevance.
 
 ## Limits
 
-- **Evon allows 100,000 tokens a day per account,** which resets at midnight IST. A script takes about 4,000 tokens, so about 25 episodes a day. Past it, research fails with HTTP 429 and the episode ends as failed after 3 attempts.
+- **Evon allows 100,000 tokens a day per account,** which resets at midnight IST. A script takes about 4,000 tokens, so at most about 25 episodes a day, fewer with the agent's search turns (not measured yet). A short-lived 429 is retried after 2, 4 and 8 s. Past it, research fails with HTTP 429 and the episode ends as failed after 3 attempts.
 - **Gnani TTS runs one REST request at a time,** about 4 episodes a minute (see above).
 - **Quotas,** because the public deployment spends my credits: 3 briefings per account and 10 new accounts a day.
-- **Pipeline, not an open-ended agent.** Search, write and voice run in a fixed order. The model doesn't choose its own searches yet (see next steps).
+- **The agent only plans the research.** Writing and voicing run in a fixed order after it, which keeps an episode's cost and retries predictable. It hasn't had an end-to-end run on the real APIs yet: its first two real runs searched as intended and then hit Evon's daily quota.
 
 ## Running it
 
@@ -130,7 +131,7 @@ uv run python scripts/load.py --briefings 100
 ## Tests
 
 ```sh
-make test    # 33 tests: 12 unit, 13 API and 8 worker tests, the last two against a separate test database
+make test    # 37 tests: 16 unit, 13 API and 8 worker tests, the last two against a separate test database
 make lint    # ruff
 ```
 
@@ -141,7 +142,7 @@ The API tests cover sign-up, sign-in and sign-out, both quotas, briefing categor
 - **WebSocket TTS.** 20 connections at once instead of one REST request, the change run 7 simulates. Only `tts/gnani.py` and `TTS_CONCURRENCY` change.
 - **Reuse episodes across users.** Embed each topic and look for an episode made in the last 30 minutes on a topic close enough. If there is one, reuse its script and its mp3, with no search, LLM or TTS call. pgvector in the same Postgres is enough at this size.
 - **Language selection.** A language per briefing, so an episode can be in Hindi or another Indian language. Gnani's TTS already takes a language code (we send `en-IN`), and the writer's prompt now asks for English, so the language would go from the briefing into both. The voice and the prompt would need checking per language.
-- **Better research.** Rewrite the topic into search queries before searching (the query is now the main limit on source quality), let the model ask for follow-up searches, and plan the script story by story so its length is set in code.
+- **Better research.** Measure what the agent's own queries change against searching the topic as typed, on an eval set (below), and plan the script story by story so its length is set in code.
 - **An eval set.** 5 to 10 fixed topics with saved sources and automatic checks (length, repeated lines, echoed instructions, off-topic stories), to compare prompts, other models and other search providers on the same input.
 - **Backoff on 429** for Evon, and a daily episode cap per user.
 - **Failure tests.** Kill a worker mid-task, restart RabbitMQ and Postgres, stop the scheduler, and check that every briefing still gets one episode.
@@ -155,7 +156,7 @@ The API tests cover sign-up, sign-in and sign-out, both quotas, briefing categor
 podcast_agent/common/      shared settings, enums, RabbitMQ helpers, schedule maths, S3 storage
 podcast_agent/api/         FastAPI routes, auth, database models and repositories, migrations, metrics
 podcast_agent/scheduler/   queues due briefings and emails, re-queues stuck episodes
-podcast_agent/research/    handler, searcher and script writer interfaces, searchers/ (Tavily, fake), writers/ (Evon, fake)
+podcast_agent/research/    handler, searcher and script writer interfaces, searchers/ (agent, Tavily, fake), evon.py (the Evon client), writers/ (Evon, fake)
 podcast_agent/tts/         handler, script chunks, synthesizer interface, synthesizers/ (Gnani, fake)
 podcast_agent/mailer/      handler, sender interface, senders/ (Gmail SMTP, fake)
 podcast_agent/frontend/    Next.js app (sign-in, briefings, episodes)

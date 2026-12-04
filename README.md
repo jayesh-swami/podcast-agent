@@ -62,7 +62,7 @@ sequenceDiagram
 - **Quorum queues and a dead-letter queue.** A message that keeps crashing its worker goes to `podcast.dead` after 3 deliveries instead of looping.
 - **Each user sees only their own data.** Sign-in is a signed JWT in an httpOnly cookie. Every query is filtered by the owner, and another user's briefing or episode answers 404, so it isn't even revealed to exist.
 - **Every paid API behind a small interface.** `Searcher`, `ScriptWriter`, `Synthesizer` and `EmailSender` each have a real and a fake implementation, chosen at start-up. `PROVIDERS=fake` swaps Tavily, Evon, Gnani TTS and SMTP for fakes with the measured latencies, so the whole pipeline runs and is load tested without spending credits.
-- **Metrics.** The API serves `/metrics` (episodes by status, generation time, email delay, read from Postgres) and Prometheus scrapes RabbitMQ's queue depths. A provisioned Grafana dashboard shows where the backlog sits.
+- **Metrics.** The API serves `/metrics` (users, briefings, episodes by status, generation time, email delay, read from Postgres) and Prometheus scrapes RabbitMQ's queue depths. A provisioned Grafana dashboard shows where the backlog sits.
 
 ## Load tests
 

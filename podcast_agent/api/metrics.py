@@ -13,6 +13,7 @@ from podcast_agent.api.db.session import engine
 WINDOW_MINUTES = 5
 
 STATUS_QUERY = text("SELECT status, count(*) FROM episodes GROUP BY status")
+TOTALS_QUERY = text("SELECT (SELECT count(*) FROM users), (SELECT count(*) FROM briefings)")
 
 # Episodes ready in the last minute (the rate: a longer window flattens a burst), and
 # the timings of episodes that became ready / were emailed in the last WINDOW_MINUTES.
@@ -31,8 +32,12 @@ SELECT
 class EpisodeCollector(Collector):
     def collect(self):
         with engine.connect() as conn:
+            users, briefings = conn.execute(TOTALS_QUERY).one()
             by_status = conn.execute(STATUS_QUERY).all()
             ready_count, generation, delay = conn.execute(RECENT_QUERY).one()
+
+        yield GaugeMetricFamily("podcast_users", "Accounts", value=users)
+        yield GaugeMetricFamily("podcast_briefings", "Briefings of all users", value=briefings)
 
         episodes = GaugeMetricFamily("podcast_episodes", "Episodes by status", labels=["status"])
         for status, count in by_status:

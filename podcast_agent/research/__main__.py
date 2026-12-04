@@ -7,6 +7,7 @@ from podcast_agent.api.db.repositories import WorkerEpisodeRepository
 from podcast_agent.api.db.session import SessionLocal
 from podcast_agent.common import mq
 from podcast_agent.research.handler import ResearchHandler
+from podcast_agent.research.searchers.agent import AgentSearcher
 from podcast_agent.research.searchers.fake import FakeSearcher
 from podcast_agent.research.searchers.tavily import TavilySearcher
 from podcast_agent.research.settings import settings
@@ -20,6 +21,8 @@ logging.getLogger("research").info("providers: %s", settings.providers)
 if settings.providers == "fake":
     searcher, writer = FakeSearcher(), FakeWriter()
 else:
-    searcher, writer = TavilySearcher(settings.tavily_api_key), EvonWriter(settings.gnani_api_key)
+    # Evon picks the search queries, Tavily runs them
+    searcher = AgentSearcher(settings.gnani_api_key, TavilySearcher(settings.tavily_api_key))
+    writer = EvonWriter(settings.gnani_api_key)
 handler = ResearchHandler(WorkerEpisodeRepository(SessionLocal), searcher, writer)
 asyncio.run(mq.consume(settings, mq.RESEARCH, handler.handle))

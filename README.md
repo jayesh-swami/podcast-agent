@@ -1,3 +1,162 @@
 # podcast-agent
 
-Work in progress.
+A daily research briefing, delivered as a podcast. You sign in, add a topic and a time of day, and every day before that time a pipeline searches the last 24 hours of news, writes a five-minute script with Gnani's Evon LLM, voices it with Gnani TTS and emails you a link to the episode.
+
+**Live:** https://35.234.214.222.sslip.io (sign-up is limited to 10 new accounts a day and 3 briefings per account, see [Limits](#limits))
+
+The research and the voice are the workload. The project is mostly about the system around them: one queue per stage, retries that never pay twice for the same step, and a pipeline that scales stage by stage, measured with load tests.
+
+```mermaid
+flowchart LR
+    B[Browser] --> F[Next.js]
+    F -- "/api" --> A[API<br/>FastAPI]
+    A --> DB[(Postgres)]
+    S[Scheduler<br/>every 30 s] --> DB
+    S --> R[[podcast.research]] --> RW[Research workers<br/>Tavily + Evon]
+    RW --> T[[podcast.tts]] --> TW[TTS worker<br/>Gnani TTS]
+    TW --> S3[(MinIO / S3<br/>mp3)]
+    S --> E[[podcast.email]] --> MW[Mailers<br/>SMTP]
+    RW --> DB
+    TW --> DB
+    MW --> DB
+    R -. "after 3 deliveries" .-> D[[podcast.dead]]
+    T -.-> D
+    E -.-> D
+```
+
+One episode through the system:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant S as Scheduler
+    participant DB as Postgres
+    participant Q as RabbitMQ
+    participant R as Research worker
+    participant T as TTS worker
+    participant M as Mailer
+    S->>DB: briefing due within 30 min: create the day's episode
+    S->>Q: episode id on podcast.research
+    Q->>R: episode id
+    R->>R: Tavily search (last 24 h), Evon writes the script
+    R->>DB: save the script
+    R->>Q: episode id on podcast.tts
+    Q->>T: episode id
+    T->>T: split into chunks of at most 2,000 chars, voice each
+    T->>DB: save the mp3 in S3, episode ready
+    S->>DB: at the delivery time: ready episodes not yet emailed
+    S->>Q: episode id on podcast.email
+    Q->>M: episode id
+    M->>DB: email sent, save emailed_at
+```
+
+## Design
+
+- **Generate 30 minutes early, deliver on time.** The scheduler queues each briefing 30 minutes before its time and queues the email at the time itself. A spike like 1,000 briefings at 08:00 is spread over the half hour before, and the email still arrives at 08:00.
+- **One queue and one service per stage.** Research, TTS and email have different limits (Evon's token quota, Gnani's TTS concurrency, SMTP), so each stage scales on its own with `--scale` and its own concurrency setting.
+- **Messages carry only the episode id.** The state lives in Postgres. Every handler first checks whether its step is already done, so a redelivered message changes nothing.
+- **A retry never pays twice.** The script is saved before the TTS step, and the mp3 is written to the same key on a retry. An episode that fails at TTS is retried from TTS, without a new search or LLM call.
+- **The scheduler is the safety net.** Every 30 s it also re-queues episodes with no progress for 10 minutes (a crashed worker or a lost publish), on the stage they are missing, and marks them failed after 3 attempts. A unique (briefing, day) key makes a second episode for the same day impossible.
+- **Async workers.** Each worker process keeps `CONCURRENCY` messages in flight (aio-pika, prefetch = concurrency) and runs the blocking handlers in threads. One process does the work of many, see run 6 below.
+- **Quorum queues and a dead-letter queue.** A message that keeps crashing its worker goes to `podcast.dead` after 3 deliveries instead of looping.
+- **Each user sees only their own data.** Sign-in is a signed JWT in an httpOnly cookie. Every query is filtered by the owner, and another user's briefing or episode answers 404, so it isn't even revealed to exist.
+- **Fakes for every paid API.** `PROVIDERS=fake` swaps Tavily, Evon, Gnani TTS and SMTP for fakes with the measured latencies, so the whole pipeline runs and is load tested without spending credits.
+- **Metrics.** The API serves `/metrics` (episodes by status, generation time, email delay, read from Postgres) and Prometheus scrapes RabbitMQ's queue depths. A provisioned Grafana dashboard shows where the backlog sits.
+
+## Load tests
+
+`scripts/load.py` inserts N briefings due at the same moment and times every episode until it is emailed. All on one laptop, with fakes at the latencies measured on the real APIs (research 8 s, TTS 4.6 s per chunk, 3 chunks per episode, email 0.8 s).
+
+| Run | Briefings | Research | TTS | Throughput | Queued to ready, median / max | Where the backlog was |
+|---|---|---|---|---|---|---|
+| 1 | 20 | 1 process | 1 process | 4.2 /min | 153 s / 284 s | tts |
+| 2 | 20 | 4 processes | 1 process | 4.2 /min | 153 s / 284 s | tts |
+| 3 | 40 | 4 processes | 4 processes | 16.4 /min | 84 s / 146 s | tts |
+| 4 | 80 | 4 processes | 8 processes | 27.6 /min | 98 s / 174 s | research |
+| 6 | 80 | **1 async process × 16** | 16 processes | 62.2 /min | 50 s / 77 s | tts |
+| 7 | 100 | 1 async process × 16 | **1 async process × 20** | **70.5 /min** | 50 s / 85 s | tts |
+
+- **TTS is the bottleneck,** as the numbers predict. 4.2 episodes a minute matches 60 / 13.8 s, and more research workers change nothing (run 2). The backlog just moves to the tts queue.
+- **The bottleneck moves when a stage scales.** With 8 TTS copies, research becomes the limit (run 4, the same with 16 copies).
+- **Async workers did more than extra processes.** One research process with 16 episodes in flight beat four single-message processes, 62.2 against 27.6 a minute (run 6).
+- **Run 7 stands in for Gnani's WebSocket API,** which allows 20 connections at once on the current plan, against one active REST request. One TTS process at concurrency 20 gives 70.5 episodes a minute, and only the TTS service would have to change. The next limits are research at 16 in flight (~120 a minute) and then the mailer.
+
+On the real APIs, one five-minute episode took 14 s of TTS for 3 chunks and is a 2.4 MB mp3 at 64 kbps. With one REST request at a time, that is about 4 episodes a minute per Gnani account.
+
+## Script quality
+
+Writing a reliably five-minute script with Evon turned out to be the weak part. What I measured on the same saved sources (2 to 3 runs per prompt):
+
+- **Evon follows structure and length loosely.** The same prompt gave 3,841 and 1,713 characters on two runs. Only one of 11 structured-prompt runs was close to five minutes without any problem.
+- **It mirrors the prompt's format.** Instructions written as bullets came back as bullets or were copied into the script. Written as prose, with the topic and sources inside tags, there were no bullets in 3 runs.
+- **A worked example kept off-topic stories out** but did not make scripts longer, and once sent Evon into a loop repeating one line until the token limit.
+- **Reasoning effort low, medium or high** spent the whole token budget on reasoning and returned an empty script. It stays off.
+- **Asking for a longer script on thin sources made Evon pad** and repeat facts.
+
+So the prompt asks for a structure (a greeting, the five most relevant stories, a closing) instead of a word count, a short episode stays short, and the code rejects a script that was cut off or repeats lines, so no TTS is paid for it and the scheduler retries.
+
+The search uses Tavily with the briefing's category (general, news or finance), the last 24 hours and advanced depth, leaves out social sites (Facebook, Instagram, LinkedIn, Reddit, Quora, Pinterest, TikTok, Threads), drops stubs under 300 characters and orders sources by relevance.
+
+## Limits
+
+- **Evon allows 100,000 tokens a day per account,** which resets at midnight IST. A script takes about 4,000 tokens, so about 25 episodes a day. Past it, research fails with HTTP 429 and the episode ends as failed after 3 attempts.
+- **Gnani TTS runs one REST request at a time,** about 4 episodes a minute (see above).
+- **Quotas,** because the public deployment spends my credits: 3 briefings per account and 10 new accounts a day.
+- **Pipeline, not an open-ended agent.** Search, write and voice run in a fixed order. The model doesn't choose its own searches yet (see next steps).
+
+## Running it
+
+Needs Podman (or Docker) with Compose, [uv](https://docs.astral.sh/uv/) and Node. Gnani and Tavily API keys and a Gmail app password for the real APIs.
+
+```sh
+cp .env.example .env    # set the keys and passwords
+make up                 # builds both images, starts Postgres, MinIO, RabbitMQ, API, scheduler, the three workers, frontend and monitoring
+```
+
+Then open http://localhost:3000 for the app and http://localhost:3001 for the Grafana dashboard. With Docker, add `ENGINE=docker` to every `make` command.
+
+Without spending credits, with more workers, and a load test:
+
+```sh
+make up PROVIDERS=fake RESEARCH_CONCURRENCY=16 TTS_CONCURRENCY=20   # run 7
+uv run python scripts/load.py --briefings 100
+```
+
+`make up RESEARCH=2 MAILER=2` sets the processes per worker. Keep `TTS_CONCURRENCY=1` with the real Gnani API. `make` lists every target, including running each service on the host (`make db mq storage migrate`, then `make run-api`, `make run-scheduler`, `make run-research`, ...).
+
+**Deployment:** a GCP e2-medium VM (asia-south1) runs the same compose file with Caddy in front for HTTPS (`COMPOSE_PROFILES=public`, a free `<ip>.sslip.io` domain). Deploying is `git pull && make up ENGINE=docker` on the VM. The whole stack idles at about 1.1 GB of RAM.
+
+## Tests
+
+```sh
+make test    # 25 tests: 12 unit tests, 13 API tests against a separate test database
+make lint    # ruff
+```
+
+The API tests cover sign-up, sign-in and sign-out, both quotas, briefing categories, episodes newest first, and that another user gets 404 for your briefing, its episodes, an episode and delete. CI (GitHub Actions) runs lint, the migrations on an empty database with `alembic check` against the models, the tests against a Postgres service, and the frontend build.
+
+## Next steps
+
+- **WebSocket TTS.** 20 connections at once instead of one REST request, the change run 7 simulates. Only `tts/gnani.py` and `TTS_CONCURRENCY` change.
+- **Reuse episodes across users.** Embed each topic and look for an episode made in the last 30 minutes on a topic close enough. If there is one, reuse its script and its mp3, with no search, LLM or TTS call. pgvector in the same Postgres is enough at this size.
+- **Better research.** Rewrite the topic into search queries before searching (the query is now the main limit on source quality), let the model ask for follow-up searches, and plan the script story by story so its length is set in code.
+- **An eval set.** 5 to 10 fixed topics with saved sources and automatic checks (length, repeated lines, echoed instructions, off-topic stories), to compare prompts, other models and other search providers on the same input.
+- **Backoff on 429** for Evon, and a daily episode cap per user.
+- **Failure tests,** like gemm-queue's: kill a worker mid-task, restart RabbitMQ and Postgres, stop the scheduler, and check that every briefing still gets one episode.
+- **Older audio.** Move episodes older than a few days to a smaller format or a colder storage class with an S3 lifecycle rule.
+- **Pull-based deploys.** A timer on the VM pulls new images from GHCR after CI passes.
+
+## Layout
+
+```
+podcast_agent/common/      shared settings, enums, RabbitMQ helpers, schedule maths, S3 storage
+podcast_agent/api/         FastAPI routes, auth, database models and repositories, migrations, metrics
+podcast_agent/scheduler/   queues due briefings and emails, re-queues stuck episodes
+podcast_agent/research/    Tavily search, Evon script writer, fakes
+podcast_agent/tts/         script chunks, Gnani TTS, fakes
+podcast_agent/mailer/      the episode email over SMTP
+podcast_agent/frontend/    Next.js app (sign-in, briefings, episodes)
+deploy/                    docker-compose.yml, Dockerfiles, Caddy, Prometheus and Grafana config
+scripts/                   load test and API smoke tests
+tests/                     unit/ and api/
+```

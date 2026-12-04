@@ -9,7 +9,7 @@ import type { Category } from "@/lib/types";
 export default function BriefingForm({ onCreated }: { onCreated: () => void }) {
   const [topic, setTopic] = useState("");
   const [category, setCategory] = useState<Category>("general");
-  const [time, setTime] = useState("08:00");
+  const [time, setTime] = useState(fiveMinutesFromNow);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -61,4 +61,11 @@ export default function BriefingForm({ onCreated }: { onCreated: () => void }) {
       {error && <ErrorText>{error}</ErrorText>}
     </>
   );
+}
+
+// The default time: soon enough that the first episode is made right away (the
+// scheduler starts 30 minutes ahead), late enough to still be ahead when submitted.
+function fiveMinutesFromNow() {
+  const t = new Date(Date.now() + 5 * 60_000);
+  return `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
 }

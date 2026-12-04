@@ -53,6 +53,7 @@ sequenceDiagram
 ## Design
 
 - **Generate 30 minutes early, deliver on time.** The scheduler queues each briefing 30 minutes before its time and queues the email at the time itself. A spike like 1,000 briefings at 08:00 is spread over the half hour before, and the email still arrives at 08:00.
+- **Each briefing stores its next run as a UTC time.** The time zone maths happens once, when `next_run_at` is set, and the scheduler only asks the database for briefings with `next_run_at` before now plus 30 minutes. That is one range query on an index, so only the due subset is read, however many briefings exist. Working it out from `daily_time` instead would mean converting every briefing's local time on every tick.
 - **One queue and one service per stage.** Research, TTS and email have different limits (Evon's token quota, Gnani's TTS concurrency, SMTP), so each stage scales on its own with `--scale` and its own concurrency setting.
 - **Messages carry only the episode id.** The state lives in Postgres. Every handler first checks whether its step is already done, so a redelivered message changes nothing.
 - **A retry never pays twice.** The script is saved before the TTS step, and the mp3 is written to the same key on a retry. An episode that fails at TTS is retried from TTS, without a new search or LLM call.
@@ -60,7 +61,7 @@ sequenceDiagram
 - **Async workers.** Each worker process keeps `CONCURRENCY` messages in flight (aio-pika, prefetch = concurrency) and runs the blocking handlers in threads. One process does the work of many, see run 6 below.
 - **Quorum queues and a dead-letter queue.** A message that keeps crashing its worker goes to `podcast.dead` after 3 deliveries instead of looping.
 - **Each user sees only their own data.** Sign-in is a signed JWT in an httpOnly cookie. Every query is filtered by the owner, and another user's briefing or episode answers 404, so it isn't even revealed to exist.
-- **Fakes for every paid API.** `PROVIDERS=fake` swaps Tavily, Evon, Gnani TTS and SMTP for fakes with the measured latencies, so the whole pipeline runs and is load tested without spending credits.
+- **Every paid API behind a small interface.** `Searcher`, `ScriptWriter`, `Synthesizer` and `EmailSender` each have a real and a fake implementation, chosen at start-up. `PROVIDERS=fake` swaps Tavily, Evon, Gnani TTS and SMTP for fakes with the measured latencies, so the whole pipeline runs and is load tested without spending credits.
 - **Metrics.** The API serves `/metrics` (episodes by status, generation time, email delay, read from Postgres) and Prometheus scrapes RabbitMQ's queue depths. A provisioned Grafana dashboard shows where the backlog sits.
 
 ## Load tests
@@ -129,11 +130,11 @@ uv run python scripts/load.py --briefings 100
 ## Tests
 
 ```sh
-make test    # 25 tests: 12 unit tests, 13 API tests against a separate test database
+make test    # 33 tests: 12 unit, 13 API and 8 worker tests, the last two against a separate test database
 make lint    # ruff
 ```
 
-The API tests cover sign-up, sign-in and sign-out, both quotas, briefing categories, episodes newest first, and that another user gets 404 for your briefing, its episodes, an episode and delete. CI (GitHub Actions) runs lint, the migrations on an empty database with `alembic check` against the models, the tests against a Postgres service, and the frontend build.
+The API tests cover sign-up, sign-in and sign-out, both quotas, briefing categories, episodes newest first, and that another user gets 404 for your briefing, its episodes, an episode and delete. The worker tests run each handler with the fakes: a redelivered message isn't paid for twice, a failure is saved on the episode, an email goes out once. CI (GitHub Actions) runs lint, the migrations on an empty database with `alembic check` against the models, the tests against a Postgres service, and the frontend build.
 
 ## Next steps
 
@@ -143,6 +144,7 @@ The API tests cover sign-up, sign-in and sign-out, both quotas, briefing categor
 - **An eval set.** 5 to 10 fixed topics with saved sources and automatic checks (length, repeated lines, echoed instructions, off-topic stories), to compare prompts, other models and other search providers on the same input.
 - **Backoff on 429** for Evon, and a daily episode cap per user.
 - **Failure tests.** Kill a worker mid-task, restart RabbitMQ and Postgres, stop the scheduler, and check that every briefing still gets one episode.
+- **Delete the audio with the data.** Deleting a briefing deletes its episode rows, but their mp3s stay in the bucket. A daily cleanup job would delete objects whose episode no longer exists, which also covers account deletion once it is added (there is no delete-account endpoint yet).
 - **Older audio.** Move episodes older than a few days to a smaller format or a colder storage class with an S3 lifecycle rule.
 - **Kubernetes with autoscaling.** One Deployment per service, with the research, TTS and mailer workers scaled on their queue's depth (KEDA's RabbitMQ scaler) instead of CPU, since a backlog is what shows a stage is short of workers. The TTS maximum stays at what Gnani's plan allows. Managed Postgres and S3, CI pushing images and rolling them out.
 
@@ -152,13 +154,13 @@ The API tests cover sign-up, sign-in and sign-out, both quotas, briefing categor
 podcast_agent/common/      shared settings, enums, RabbitMQ helpers, schedule maths, S3 storage
 podcast_agent/api/         FastAPI routes, auth, database models and repositories, migrations, metrics
 podcast_agent/scheduler/   queues due briefings and emails, re-queues stuck episodes
-podcast_agent/research/    Tavily search, Evon script writer, fakes
-podcast_agent/tts/         script chunks, Gnani TTS, fakes
-podcast_agent/mailer/      the episode email over SMTP
+podcast_agent/research/    handler, searcher and script writer interfaces, searchers/ (Tavily, fake), writers/ (Evon, fake)
+podcast_agent/tts/         handler, script chunks, synthesizer interface, synthesizers/ (Gnani, fake)
+podcast_agent/mailer/      handler, sender interface, senders/ (Gmail SMTP, fake)
 podcast_agent/frontend/    Next.js app (sign-in, briefings, episodes)
 deploy/                    docker-compose.yml, Dockerfiles, Caddy, Prometheus and Grafana config
 scripts/                   load test and API smoke tests
-tests/                     unit/ and api/
+tests/                     unit/, api/ and workers/
 ```
 
 ## A moonshot idea: reuse research and audio story by story

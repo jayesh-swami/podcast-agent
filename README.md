@@ -102,6 +102,7 @@ Each search uses Tavily with the briefing's category (general, news or finance),
 ## Limits
 
 - **Evon allows 100,000 tokens a day per account,** which resets at midnight IST. A script takes about 4,000 tokens, so at most about 25 episodes a day, fewer with the agent's search turns (not measured yet). A short-lived 429 is retried after 2, 4 and 8 s. Past it, research fails with HTTP 429 and the episode ends as failed after 3 attempts.
+- **Gemini as a stand-in LLM.** `LLM_PROVIDER=gemini` runs the agent and the writer on Google's Gemini (`GEMINI_MODEL`, by default `gemini-3.5-flash-lite`) through the same OpenAI-compatible client, for when Evon's quota is used up. The prompts were tuned on Evon. Gemini's thinking can't be turned off, so it runs at its lowest level. In one run on the same sources (4 found by the agent), `gemini-3.5-flash-lite` wrote 4,952 characters (about 5.7 minutes) in 3.2 s and `gemini-3.1-flash-lite` 3,756 (about 4.3 minutes), both clean prose. One run each, so not yet a comparison.
 - **Gnani TTS runs one REST request at a time,** about 4 episodes a minute (see above).
 - **Quotas,** because the public deployment spends my credits: 3 briefings per account and 10 new accounts a day.
 - **The agent only plans the research.** Writing and voicing run in a fixed order after it, which keeps an episode's cost and retries predictable. It hasn't had an end-to-end run on the real APIs yet: its first two real runs searched as intended and then hit Evon's daily quota.
@@ -156,7 +157,7 @@ The API tests cover sign-up, sign-in and sign-out, both quotas, briefing categor
 podcast_agent/common/      shared settings, enums, RabbitMQ helpers, schedule maths, S3 storage
 podcast_agent/api/         FastAPI routes, auth, database models and repositories, migrations, metrics
 podcast_agent/scheduler/   queues due briefings and emails, re-queues stuck episodes
-podcast_agent/research/    handler, searcher and script writer interfaces, searchers/ (agent, Tavily, fake), evon.py (the Evon client), writers/ (Evon, fake)
+podcast_agent/research/    handler, searcher and script writer interfaces, searchers/ (agent, Tavily, fake), writers/ (LLM, fake), llm.py (Evon or Gemini)
 podcast_agent/tts/         handler, script chunks, synthesizer interface, synthesizers/ (Gnani, fake)
 podcast_agent/mailer/      handler, sender interface, senders/ (Gmail SMTP, fake)
 podcast_agent/frontend/    Next.js app (sign-in, briefings, episodes)

@@ -104,7 +104,7 @@ Each search uses Tavily with the briefing's category (general, news or finance),
 
 - **Evon allows 100,000 tokens a day per account,** which resets at midnight IST. A script takes about 4,000 tokens, so at most about 25 episodes a day, fewer with the agent's search turns (not measured yet). A short-lived 429 is retried after 2, 4 and 8 s. Past it, research fails with HTTP 429 and the episode ends as failed after 3 attempts.
 - **Gnani TTS runs one REST request at a time,** about 4 episodes a minute (see above).
-- **Quotas,** because the public deployment spends my credits: 3 briefings per account and 10 new accounts a day.
+- **Quotas,** because the public deployment spends my credits: 3 briefings per account (one episode per briefing a day, so at most 3 episodes a day per user) and 10 new accounts a day.
 - **The agent only plans the research.** Writing and voicing run in a fixed order after it, which keeps an episode's cost and retries predictable. On Evon, its first two runs searched as intended and then hit the daily quota. On Gemini it has run end to end on the live deployment, from the agent's search to the voiced episode.
 
 ## Running it
@@ -143,9 +143,8 @@ The API tests cover sign-up, sign-in and sign-out, both quotas, briefing categor
 - **WebSocket TTS.** 20 connections at once instead of one REST request, the change run 7 simulates. Only `tts/gnani.py` and `TTS_CONCURRENCY` change.
 - **Reuse episodes across users.** Embed each topic and look for an episode made in the last 30 minutes on a topic close enough. If there is one, reuse its script and its mp3, with no search, LLM or TTS call. pgvector in the same Postgres is enough at this size.
 - **Language selection.** A language per briefing, so an episode can be in Hindi or another Indian language. Gnani's TTS already takes a language code (we send `en-IN`), and the writer's prompt now asks for English, so the language would go from the briefing into both. The voice and the prompt would need checking per language.
-- **Better research.** Measure what the agent's own queries change against searching the topic as typed, on an eval set (below), and plan the script story by story so its length is set in code.
-- **An eval set.** 5 to 10 fixed topics with saved sources and automatic checks (length, repeated lines, echoed instructions, off-topic stories), to compare prompts, other models and other search providers on the same input.
-- **A daily episode cap per user,** and comparing Evon and Gemini on an eval set.
+- **Plan the script story by story.** Write one paragraph per chosen story and join them, so the length is set in code instead of left to the model.
+- **An eval set.** 5 to 10 fixed topics with saved sources and automatic checks (length, repeated lines, echoed instructions, off-topic stories), to compare prompts, Evon against Gemini, other search providers, and the agent's own queries against searching the topic as typed, on the same input.
 - **Failure tests.** Kill a worker mid-task, restart RabbitMQ and Postgres, stop the scheduler, and check that every briefing still gets one episode.
 - **Delete the audio with the data.** Deleting a briefing deletes its episode rows, but their mp3s stay in the bucket. A daily cleanup job would delete objects whose episode no longer exists, which also covers account deletion once it is added (there is no delete-account endpoint yet).
 - **Older audio.** Move episodes older than a few days to a smaller format or a colder storage class with an S3 lifecycle rule.

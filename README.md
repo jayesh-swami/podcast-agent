@@ -1,6 +1,6 @@
 # podcast-agent
 
-A daily research briefing, delivered as a podcast. You sign in, add a topic and a time of day, and every day before that time a pipeline searches the last 24 hours of news, writes a five-minute script with Gnani's Evon LLM, voices it with Gnani TTS and emails you a link to the episode.
+A daily research briefing, delivered as a podcast. You sign in, add a topic and a time of day, and every day before that time a pipeline searches the last 24 hours of news, writes a five-minute script with an LLM (Gnani's Evon or Google's Gemini), voices it with Gnani TTS and emails you a link to the episode.
 
 **Live:** https://35.234.214.222.sslip.io (sign-up is limited to 10 new accounts a day and 3 briefings per account, see [Limits](#limits))
 
@@ -12,7 +12,7 @@ flowchart LR
     F -- "/api" --> A[API<br/>FastAPI]
     A --> DB[(Postgres)]
     S[Scheduler<br/>every 30 s] --> DB
-    S --> R[[podcast.research]] --> RW[Research workers<br/>Tavily + Evon]
+    S --> R[[podcast.research]] --> RW[Research workers<br/>Tavily + Evon or Gemini]
     RW --> T[[podcast.tts]] --> TW[TTS worker<br/>Gnani TTS]
     TW --> S3[(MinIO / S3<br/>mp3)]
     S --> E[[podcast.email]] --> MW[Mailers<br/>SMTP]
@@ -38,7 +38,7 @@ sequenceDiagram
     S->>DB: briefing due within 30 min: create the day's episode
     S->>Q: episode id on podcast.research
     Q->>R: episode id
-    R->>R: Evon picks the searches (Tavily, last 24 h, up to 3), then writes the script
+    R->>R: the LLM picks the searches (Tavily, last 24 h, up to 3), then writes the script
     R->>DB: save the script
     R->>Q: episode id on podcast.tts
     Q->>T: episode id
@@ -61,7 +61,8 @@ sequenceDiagram
 - **Async workers.** Each worker process keeps `CONCURRENCY` messages in flight (aio-pika, prefetch = concurrency) and runs the blocking handlers in threads. One process does the work of many, see run 6 below.
 - **Quorum queues and a dead-letter queue.** A message that keeps crashing its worker goes to `podcast.dead` after 3 deliveries instead of looping.
 - **Each user sees only their own data.** Sign-in is a signed JWT in an httpOnly cookie. Every query is filtered by the owner, and another user's briefing or episode answers 404, so it isn't even revealed to exist.
-- **A small research agent.** Evon gets a `search` tool and the topic, chooses its own queries, sees titles and snippets of what each search found, and decides whether to search again or stop, at most 3 times. Tavily runs the searches, and the writer then gets the full text of everything found. If Evon calls no tool, the topic itself is searched. It is an `AgentSearcher` implementing the same `Searcher` interface, so the handler didn't change.
+- **A small research agent.** The LLM gets a `search` tool and the topic, chooses its own queries, sees titles and snippets of what each search found, and decides whether to search again or stop, at most 3 times. Tavily runs the searches, and the writer then gets the full text of everything found. If it calls no tool, the topic itself is searched. It is an `AgentSearcher` implementing the same `Searcher` interface, so the handler didn't change.
+- **Two LLMs, one client.** Evon and Gemini both offer an OpenAI-compatible chat API, so `research/llm.py` has one client with a preset for each, and `LLM_PROVIDER=evon|gemini` picks one for the agent and the writer. **The live deployment runs on Gemini** (`gemini-3.5-flash-lite`, set with `GEMINI_MODEL`), because Evon's daily token quota ran out during development. Evon is one setting away. Gemini's thinking can't be turned off, so it runs at its lowest level, without an output cap. In one run on the same sources (4 found by the agent), `gemini-3.5-flash-lite` wrote 4,952 characters (about 5.7 minutes) in 3.2 s and `gemini-3.1-flash-lite` 3,756 (about 4.3 minutes), both clean prose. One run each, so not yet a comparison.
 - **Every paid API behind a small interface.** `Searcher`, `ScriptWriter`, `Synthesizer` and `EmailSender` each have a real and a fake implementation, chosen at start-up. `PROVIDERS=fake` swaps Tavily, Evon, Gnani TTS and SMTP for fakes with the measured latencies, so the whole pipeline runs and is load tested without spending credits.
 - **Metrics.** The API serves `/metrics` (users, briefings, episodes by status, generation time, email delay, read from Postgres) and Prometheus scrapes RabbitMQ's queue depths. A provisioned Grafana dashboard shows where the backlog sits.
 
@@ -102,7 +103,6 @@ Each search uses Tavily with the briefing's category (general, news or finance),
 ## Limits
 
 - **Evon allows 100,000 tokens a day per account,** which resets at midnight IST. A script takes about 4,000 tokens, so at most about 25 episodes a day, fewer with the agent's search turns (not measured yet). A short-lived 429 is retried after 2, 4 and 8 s. Past it, research fails with HTTP 429 and the episode ends as failed after 3 attempts.
-- **Gemini as a stand-in LLM.** `LLM_PROVIDER=gemini` runs the agent and the writer on Google's Gemini (`GEMINI_MODEL`, by default `gemini-3.5-flash-lite`) through the same OpenAI-compatible client, for when Evon's quota is used up. The prompts were tuned on Evon. Gemini's thinking can't be turned off, so it runs at its lowest level. In one run on the same sources (4 found by the agent), `gemini-3.5-flash-lite` wrote 4,952 characters (about 5.7 minutes) in 3.2 s and `gemini-3.1-flash-lite` 3,756 (about 4.3 minutes), both clean prose. One run each, so not yet a comparison.
 - **Gnani TTS runs one REST request at a time,** about 4 episodes a minute (see above).
 - **Quotas,** because the public deployment spends my credits: 3 briefings per account and 10 new accounts a day.
 - **The agent only plans the research.** Writing and voicing run in a fixed order after it, which keeps an episode's cost and retries predictable. On Evon, its first two runs searched as intended and then hit the daily quota. On Gemini it has run end to end on the live deployment, from the agent's search to the voiced episode.
@@ -145,7 +145,7 @@ The API tests cover sign-up, sign-in and sign-out, both quotas, briefing categor
 - **Language selection.** A language per briefing, so an episode can be in Hindi or another Indian language. Gnani's TTS already takes a language code (we send `en-IN`), and the writer's prompt now asks for English, so the language would go from the briefing into both. The voice and the prompt would need checking per language.
 - **Better research.** Measure what the agent's own queries change against searching the topic as typed, on an eval set (below), and plan the script story by story so its length is set in code.
 - **An eval set.** 5 to 10 fixed topics with saved sources and automatic checks (length, repeated lines, echoed instructions, off-topic stories), to compare prompts, other models and other search providers on the same input.
-- **Backoff on 429** for Evon, and a daily episode cap per user.
+- **A daily episode cap per user,** and comparing Evon and Gemini on an eval set.
 - **Failure tests.** Kill a worker mid-task, restart RabbitMQ and Postgres, stop the scheduler, and check that every briefing still gets one episode.
 - **Delete the audio with the data.** Deleting a briefing deletes its episode rows, but their mp3s stay in the bucket. A daily cleanup job would delete objects whose episode no longer exists, which also covers account deletion once it is added (there is no delete-account endpoint yet).
 - **Older audio.** Move episodes older than a few days to a smaller format or a colder storage class with an S3 lifecycle rule.

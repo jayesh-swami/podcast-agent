@@ -1,4 +1,4 @@
-from podcast_agent.research.writer import clean, has_repeated_lines
+from podcast_agent.research.writers.evon import clean, has_repeated_lines
 
 
 def test_clean_drops_bullets_and_blank_lines():

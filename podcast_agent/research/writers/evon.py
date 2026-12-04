@@ -1,4 +1,4 @@
-"""The script writer: Gnani's Evon LLM turns the sources into a spoken briefing.
+"""Gnani's Evon LLM turns the sources into a spoken briefing.
 
 What we measured (see the README): Evon follows a length or a structure only loosely,
 mirrors the prompt's format (bulleted instructions came back as bullets or were copied
@@ -9,7 +9,8 @@ A short script stays short: asking for more length on thin sources made Evon pad
 
 import httpx
 
-from podcast_agent.research.settings import settings
+from podcast_agent.research.script_writer import ScriptWriter
+from podcast_agent.research.searcher import Source
 
 SYSTEM_PROMPT = (
     "You are the host of a daily audio news briefing. Always respond in English. "
@@ -36,36 +37,40 @@ class ScriptError(Exception):
     """The writer returned a broken script; the episode is retried later."""
 
 
-def write_script(topic: str, sources: list[dict]) -> str:
-    """A spoken script of about five minutes (often shorter: see the module docstring)."""
-    response = httpx.post(
-        "https://api.vachana.ai/v1/chat/completions",
-        # Gnani's Cloudflare rejects some default client user agents
-        headers={"X-API-Key-ID": settings.gnani_api_key, "User-Agent": "podcast-agent/0.1"},
-        json={
-            "model": "evon-v3.5",
-            "messages": [
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": _user_prompt(topic, sources)},
-            ],
-            "max_tokens": 2000,  # a five-minute script is ~1,100 tokens
-            # Off: with reasoning on, Evon spent all its tokens thinking and wrote nothing
-            "reasoning_effort": "none",
-        },
-        timeout=120,
-    )
-    response.raise_for_status()
-    choice = response.json()["choices"][0]
-    script = clean(choice["message"]["content"])
-    # Don't pay TTS for a script that was cut off or is stuck repeating a line
-    if choice.get("finish_reason") == "length" or has_repeated_lines(script):
-        raise ScriptError("the writer returned a cut-off or looping script")
-    return script
+class EvonWriter(ScriptWriter):
+    def __init__(self, api_key: str) -> None:
+        self._api_key = api_key
+
+    def write(self, topic: str, sources: list[Source]) -> str:
+        """Often shorter than five minutes: see the module docstring."""
+        response = httpx.post(
+            "https://api.vachana.ai/v1/chat/completions",
+            # Gnani's Cloudflare rejects some default client user agents
+            headers={"X-API-Key-ID": self._api_key, "User-Agent": "podcast-agent/0.1"},
+            json={
+                "model": "evon-v3.5",
+                "messages": [
+                    {"role": "system", "content": SYSTEM_PROMPT},
+                    {"role": "user", "content": _user_prompt(topic, sources)},
+                ],
+                "max_tokens": 2000,  # a five-minute script is ~1,100 tokens
+                # Off: with reasoning on, Evon spent all its tokens thinking and wrote nothing
+                "reasoning_effort": "none",
+            },
+            timeout=120,
+        )
+        response.raise_for_status()
+        choice = response.json()["choices"][0]
+        script = clean(choice["message"]["content"])
+        # Don't pay TTS for a script that was cut off or is stuck repeating a line
+        if choice.get("finish_reason") == "length" or has_repeated_lines(script):
+            raise ScriptError("the writer returned a cut-off or looping script")
+        return script
 
 
-def _user_prompt(topic: str, sources: list[dict]) -> str:
+def _user_prompt(topic: str, sources: list[Source]) -> str:
     numbered = "\n\n".join(
-        f"[{i}] {s['title']} ({s['url']}, published {s['published'] or 'unknown'})\n{s['content']}"
+        f"[{i}] {s.title} ({s.url}, published {s.published or 'unknown'})\n{s.content}"
         for i, s in enumerate(sources, 1)
     )
     return f"<topic>{topic}</topic>\n\n<sources>\n{numbered}\n</sources>\n\n{INSTRUCTION}"

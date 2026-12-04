@@ -1,61 +1,39 @@
+"""Stage 1 of 3, topic to script. Takes an episode id from podcast.research, searches
+the news, writes the script, saves it and passes the episode on to podcast.tts."""
+
 import logging
 
-from sqlalchemy import select, update
-
-from podcast_agent.api.db.models import Briefing, Episode
-from podcast_agent.api.db.session import SessionLocal
+from podcast_agent.api.db.repositories import WorkerEpisodeRepository
 from podcast_agent.common import mq
-from podcast_agent.common.enums import EpisodeStatus
-from podcast_agent.research import fakes, search, writer
-from podcast_agent.research.settings import settings
+from podcast_agent.research.script_writer import ScriptWriter
+from podcast_agent.research.searcher import Searcher
 
 logger = logging.getLogger("research")
 
-if settings.providers == "fake":
-    search_news, write_script = fakes.search, fakes.write_script
-else:
-    search_news, write_script = search.search, writer.write_script
 
+class ResearchHandler:
+    def __init__(
+        self, episodes: WorkerEpisodeRepository, searcher: Searcher, writer: ScriptWriter
+    ) -> None:
+        self._episodes = episodes
+        self._searcher = searcher
+        self._writer = writer
 
-def handle(episode_id: int) -> str | None:
-    """Research the episode's topic and write its script. Returns the TTS queue, where
-    the consumer passes the episode on."""
-    with SessionLocal() as session:
-        row = session.execute(
-            select(Episode.status, Episode.script, Briefing.topic, Briefing.category)
-            .join(Briefing)
-            .where(Episode.id == episode_id)
-        ).one_or_none()
-    if row is None or row.status != EpisodeStatus.PENDING:
-        return None  # deleted with its briefing, or already done or failed
-    if row.script is None:
-        try:
-            sources = search_news(row.topic, row.category)
-            script = write_script(row.topic, sources)
-        except Exception as exc:
-            _save_error(episode_id, exc)
-            raise
-        with SessionLocal() as session:
-            # Only if no other delivery saved a script first (compare-and-set)
-            session.execute(
-                update(Episode)
-                .where(Episode.id == episode_id, Episode.script.is_(None))
-                .values(
-                    script=script,
-                    sources=[{k: s[k] for k in ("title", "url", "published")} for s in sources],
-                    error=None,
-                )
-            )
-            session.commit()
-        logger.info("episode %d: script of %d characters", episode_id, len(script))
-    # Also when the script already existed: a redelivery after a lost publish
-    return mq.TTS
+    def handle(self, episode_id: int) -> str | None:
+        """Load -> skip if done -> search -> write -> save the script -> on to TTS.
 
-
-def _save_error(episode_id: int, exc: Exception) -> None:
-    """Shown on the episode page; the scheduler retries the episode later."""
-    with SessionLocal() as session:
-        session.execute(
-            update(Episode).where(Episode.id == episode_id).values(error=f"Research: {exc}"[:500])
-        )
-        session.commit()
+        A failure is saved on the episode and raised; the scheduler retries it later.
+        """
+        task = self._episodes.research_task(episode_id)
+        if task is None:
+            return None  # deleted with its briefing, failed, or already ready
+        if task.script is None:  # else a redelivery after a lost publish: pass it on
+            try:
+                sources = self._searcher.search(task.topic, task.category)
+                script = self._writer.write(task.topic, sources)
+            except Exception as exc:
+                self._episodes.save_error(episode_id, f"Research: {exc}")
+                raise
+            self._episodes.save_script(episode_id, script, [s.citation() for s in sources])
+            logger.info("episode %d: script of %d characters", episode_id, len(script))
+        return mq.TTS

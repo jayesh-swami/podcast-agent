@@ -18,7 +18,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <header className="border-b border-zinc-200 dark:border-zinc-800">
           <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-5">
-            <Link href="/" className="font-semibold">
+            <Link href="/" className="flex items-center gap-2 font-semibold">
+              {/* app/icon.svg: the favicon, which Next.js serves at /icon.svg */}
+              <img src="/icon.svg" alt="" width={24} height={24} />
               Daily Briefings
             </Link>
             <UserMenu />

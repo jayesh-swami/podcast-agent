@@ -1,9 +1,15 @@
 # Run through the Makefile (make db / storage / down), which sets the project directory.
 name: podcast-agent
 
+# Where the logs go: a file on this machine, or with LOG_DRIVER=gcplogs (the server)
+# Google Cloud's Logs Explorer, where they're searchable and survive a redeploy.
+x-logging: &logging
+  driver: ${LOG_DRIVER:-json-file}
+
 services:
   db:
     image: docker.io/library/postgres:17
+    logging: *logging
     env_file: .env
     ports:
       - "127.0.0.1:5433:5432"  # 5433 on the host, so it doesn't clash with another local Postgres
@@ -14,6 +20,7 @@ services:
     # S3-compatible storage for the episode mp3s. Official MinIO images left Docker Hub
     # in Oct 2025; Chainguard publishes a free maintained build.
     image: cgr.dev/chainguard/minio:latest
+    logging: *logging
     command: ["server", "/data", "--console-address", ":9001"]
     environment:
       MINIO_ROOT_USER: ${S3_ACCESS_KEY}
@@ -26,6 +33,7 @@ services:
 
   mq:
     image: docker.io/library/rabbitmq:4-management
+    logging: *logging
     # RabbitMQ names its data directory after the hostname, so it must stay fixed
     # or durable queues and messages are lost when the container is recreated.
     hostname: podcast-mq
@@ -42,6 +50,7 @@ services:
   # Inside compose the infrastructure is reached by service name, not localhost.
   api:
     image: localhost/podcast-agent-app
+    logging: *logging
     env_file: .env
     environment: &in-compose
       POSTGRES_HOST: db
@@ -56,6 +65,7 @@ services:
 
   scheduler:
     image: localhost/podcast-agent-app
+    logging: *logging
     command: ["uv", "run", "--no-sync", "python", "-m", "podcast_agent.scheduler"]
     env_file: .env
     environment: *in-compose
@@ -64,6 +74,7 @@ services:
 
   research:
     image: localhost/podcast-agent-app
+    logging: *logging
     command: ["uv", "run", "--no-sync", "python", "-m", "podcast_agent.research"]
     env_file: .env
     environment:
@@ -76,6 +87,7 @@ services:
   # request at a time.
   tts:
     image: localhost/podcast-agent-app
+    logging: *logging
     command: ["uv", "run", "--no-sync", "python", "-m", "podcast_agent.tts"]
     env_file: .env
     environment:
@@ -88,6 +100,7 @@ services:
 
   mailer:
     image: localhost/podcast-agent-app
+    logging: *logging
     command: ["uv", "run", "--no-sync", "python", "-m", "podcast_agent.mailer"]
     env_file: .env
     environment:
@@ -98,6 +111,7 @@ services:
 
   frontend:
     image: localhost/podcast-agent-frontend
+    logging: *logging
     ports:
       - "127.0.0.1:3000:3000"
     depends_on: [api]
@@ -105,6 +119,7 @@ services:
 
   prometheus:
     image: docker.io/prom/prometheus:v3.15.1
+    logging: *logging
     ports:
       - "127.0.0.1:9090:9090"
     volumes:
@@ -114,6 +129,7 @@ services:
 
   grafana:
     image: docker.io/grafana/grafana:13.2.6
+    logging: *logging
     environment:
       GF_AUTH_ANONYMOUS_ENABLED: "true"  # view without logging in
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
@@ -139,6 +155,7 @@ services:
   # DOMAIN in .env. Caddy gets a Let's Encrypt certificate for DOMAIN by itself.
   caddy:
     image: docker.io/library/caddy:2
+    logging: *logging
     profiles: [public]
     environment:
       DOMAIN: ${DOMAIN:-localhost}

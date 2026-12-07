@@ -66,6 +66,7 @@ sequenceDiagram
 - **Every paid API behind a small interface.** `Searcher`, `ScriptWriter`, `Synthesizer` and `EmailSender` each have a real and a fake implementation, chosen at start-up. `FAKE_APIS=true` swaps Tavily, Evon, Gnani TTS and SMTP for fakes with the measured latencies, so the whole pipeline runs and is load tested without spending credits.
 - **Metrics.** The API serves `/metrics` (users, briefings, episodes by status, generation time, email delay, read from Postgres) and Prometheus scrapes RabbitMQ's queue depths. A provisioned Grafana dashboard shows where the backlog sits.
 - **An email for every failed request.** The API counts every response of 400 or above by route and status, except the "not signed in" ones that every visitor gets. Grafana checks the count every 30 s and emails me, so a bug users hit doesn't wait until someone reports it.
+- **Logs in one place.** On the server, every container logs to Google Cloud's Logs Explorer through Docker's `gcplogs` driver, with no extra container. A redeploy doesn't delete them, and searching for an episode id follows it through every worker.
 
 ## Load tests
 

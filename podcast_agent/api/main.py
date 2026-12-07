@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Response
@@ -31,6 +32,11 @@ app.include_router(briefings.router)
 app.include_router(episodes.router)
 
 REGISTRY.register(EpisodeCollector())
+
+# Prometheus scrapes /metrics every 5 s, which would bury the other requests in the log
+logging.getLogger("uvicorn.access").addFilter(
+    lambda record: '"GET /metrics HTTP/1.1" 200' not in record.getMessage()
+)
 
 
 @app.get("/health")

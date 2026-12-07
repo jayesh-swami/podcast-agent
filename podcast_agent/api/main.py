@@ -5,6 +5,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY, generate_latest
 from sqlalchemy import text
 
 from podcast_agent.api.db.session import engine
+from podcast_agent.api.errors import add_error_handling
 from podcast_agent.api.metrics import EpisodeCollector
 from podcast_agent.api.routes import auth, briefings, episodes
 from podcast_agent.api.settings import settings
@@ -24,6 +25,7 @@ app = FastAPI(
     summary="Daily research briefings delivered as podcasts.",
     lifespan=lifespan,
 )
+add_error_handling(app)
 app.include_router(auth.router)
 app.include_router(briefings.router)
 app.include_router(episodes.router)

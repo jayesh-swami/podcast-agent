@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Button, ErrorText, Input, Select } from "@/components/ui";
 import { ApiError, post } from "@/lib/api";
+import { userTimezone } from "@/lib/timezone";
 import type { Category } from "@/lib/types";
 
 export default function BriefingForm({ onCreated }: { onCreated: () => void }) {
@@ -23,7 +24,7 @@ export default function BriefingForm({ onCreated }: { onCreated: () => void }) {
         category,
         daily_time: time,
         // The browser's own timezone, so "08:00" means 08:00 where the user is.
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        timezone: userTimezone(),
       });
       setTopic("");
       onCreated();

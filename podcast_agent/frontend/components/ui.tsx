@@ -64,10 +64,10 @@ export function Stat({ label, children }: { label: string; children: ReactNode }
   );
 }
 
-const ORANGE = "bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300";
+const GREY = "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300";
 
 // An icon on a soft-colored square.
-export function IconSquare({ icon, color = ORANGE }: { icon: IconName; color?: string }) {
+export function IconSquare({ icon, color = GREY }: { icon: IconName; color?: string }) {
   return (
     <div className={`grid size-11 shrink-0 place-items-center rounded-xl ${color}`}>
       <Icon name={icon} />
@@ -77,7 +77,7 @@ export function IconSquare({ icon, color = ORANGE }: { icon: IconName; color?: s
 
 export function LatestTag() {
   return (
-    <span className="rounded-full bg-orange-600 px-2.5 py-0.5 text-xs font-semibold text-white">
+    <span className="rounded-full bg-orange-600/10 px-2.5 py-0.5 text-xs font-semibold text-orange-700 dark:bg-orange-400/15 dark:text-orange-400">
       Latest
     </span>
   );
@@ -90,12 +90,18 @@ const BADGE_COLORS: Record<EpisodeStatus, string> = {
   failed: "bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300",
 };
 
+const STATUS_NAMES: Record<EpisodeStatus, string> = {
+  ready: "Ready",
+  pending: "Being made",
+  failed: "Failed",
+};
+
 export function StatusBadge({ status }: { status: EpisodeStatus }) {
   return (
     <span
-      className={`rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${BADGE_COLORS[status]}`}
+      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${BADGE_COLORS[status]}`}
     >
-      {status}
+      {STATUS_NAMES[status]}
     </span>
   );
 }

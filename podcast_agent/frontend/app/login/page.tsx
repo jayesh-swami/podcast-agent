@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import Bars from "@/components/Bars";
 import Icon from "@/components/Icon";
 import { Button, ErrorText, Input, LinkButton, cardClass, mutedClass, staggered } from "@/components/ui";
 import { ApiError, post } from "@/lib/api";
@@ -10,8 +11,8 @@ import type { User } from "@/lib/types";
 
 const STEPS = [
   "Pick a topic and a time",
-  "An agent researches and writes it",
-  "Listen here, or from the link in your email",
+  "An agent researches it",
+  "Get your episode every day",
 ];
 
 export default function LoginPage() {
@@ -38,22 +39,26 @@ export default function LoginPage() {
 
   const signingUp = mode === "signup";
   return (
-    <div className="mx-auto max-w-sm">
-      <h1 className="text-4xl font-bold tracking-tight text-balance">
-        Your topic, as a <span className="text-orange-600 dark:text-orange-500">daily podcast</span>
-      </h1>
-      <ul className="mt-6 space-y-3">
-        {STEPS.map((step, i) => (
-          <li key={step} className="flex items-center gap-3 motion-safe:animate-rise" style={staggered(i)}>
-            <span className="rounded-lg bg-orange-100 p-1.5 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300">
-              <Icon name="check" className="size-4" />
-            </span>
-            {step}
-          </li>
-        ))}
-      </ul>
+    // Side by side on a computer; on a phone, the form below
+    <div className="mx-auto grid max-w-sm grid-cols-1 gap-8 sm:mt-12 sm:max-w-none sm:grid-cols-2 sm:items-center">
+      <div>
+        <Bars moving className="mb-6 h-12 text-orange-600 dark:text-orange-500" />
+        <h1 className="text-4xl font-bold tracking-tight text-balance">
+          Your topic, as a <span className="text-orange-600 dark:text-orange-500">daily podcast</span>
+        </h1>
+        <ul className="mt-6 space-y-3">
+          {STEPS.map((step, i) => (
+            <li key={step} className="flex items-center gap-3 motion-safe:animate-rise" style={staggered(i)}>
+              <span className="rounded-lg bg-zinc-200/70 p-1.5 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                <Icon name="check" className="size-4" />
+              </span>
+              {step}
+            </li>
+          ))}
+        </ul>
+      </div>
 
-      <div className={`mt-8 ${cardClass}`}>
+      <div className={`shadow-sm ${cardClass}`}>
         <h2 className="text-lg font-semibold">{signingUp ? "Create account" : "Sign in"}</h2>
         <form onSubmit={submit} className="mt-4 flex flex-col gap-3">
           <Input

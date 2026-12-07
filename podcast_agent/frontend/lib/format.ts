@@ -15,6 +15,11 @@ export function formatTime(time: string) {
   });
 }
 
+// 75.3 seconds -> "1:15"
+export function formatDuration(seconds: number) {
+  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+}
+
 // A UTC moment -> "Fri 08:00", in the browser's timezone
 export function formatNextRun(iso: string) {
   return new Date(iso).toLocaleString(undefined, {

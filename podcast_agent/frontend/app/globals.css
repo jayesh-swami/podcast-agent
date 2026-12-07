@@ -3,14 +3,27 @@
 /* dark: variants follow the "dark" class on <html>: set in layout.tsx, changed by ThemeToggle. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* animate-rise: cards fade and slide in. */
+/* animate-rise: cards fade and slide in. animate-bars: the bars of components/Bars. */
 @theme {
+  /* Our accent: Tailwind's orange, calmer. Change these to change it everywhere. */
+  --color-orange-400: #e2946a;
+  --color-orange-500: #d0703f;
+  --color-orange-600: #bf5b2c;
+  --color-orange-700: #a04a22;
+
   --animate-rise: rise 0.4s ease-out backwards;
+  --animate-bars: bars 0.6s ease-in-out infinite alternate;
 
   @keyframes rise {
     from {
       opacity: 0;
       transform: translateY(12px);
+    }
+  }
+
+  @keyframes bars {
+    from {
+      transform: scaleY(0.3);
     }
   }
 }

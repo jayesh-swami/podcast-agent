@@ -27,7 +27,17 @@ export default function UserMenu() {
 
   return (
     <div className="flex min-w-0 items-center gap-3">
-      {user && <span className={`truncate ${mutedClass}`}>{user.email}</span>}
+      {user && (
+        <>
+          <span
+            title={user.email}
+            className="hidden size-9 shrink-0 place-items-center rounded-full bg-zinc-200 font-semibold uppercase dark:bg-zinc-800 min-[360px]:grid"
+          >
+            {user.email[0]}
+          </span>
+          <span className={`hidden truncate sm:inline ${mutedClass}`}>{user.email}</span>
+        </>
+      )}
       <LinkButton onClick={signOut} className="shrink-0">Sign out</LinkButton>
     </div>
   );

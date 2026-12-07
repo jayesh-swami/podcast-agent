@@ -33,7 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: `{${setTheme}}` }} />
       </head>
       <body className={poppins.className}>
-        <header className="sticky top-0 z-10 border-b border-zinc-200 bg-zinc-50/80 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/80">
+        <header className="sticky top-0 z-10 border-b border-zinc-200/70 bg-zinc-50/70 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/70">
           <div className="mx-auto flex max-w-2xl items-center justify-between gap-4 px-4 py-3">
             <Link href="/" className="flex shrink-0 items-center gap-2 font-bold">
               {/* app/icon.svg: the favicon, which Next.js serves at /icon.svg */}

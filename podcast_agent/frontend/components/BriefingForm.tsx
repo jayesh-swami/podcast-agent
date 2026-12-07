@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 
-import { Button, ErrorText, Input, Select } from "@/components/ui";
+import { Button, ErrorText, Input } from "@/components/ui";
 import { ApiError, post } from "@/lib/api";
+import { CATEGORIES } from "@/lib/categories";
 import { userTimezone } from "@/lib/timezone";
 import type { Category } from "@/lib/types";
 
@@ -37,9 +38,9 @@ export default function BriefingForm({ onCreated }: { onCreated: () => void }) {
 
   return (
     <>
-      <form onSubmit={submit} className="flex flex-wrap gap-2">
+      <form onSubmit={submit} className="flex flex-wrap gap-3">
         <Input
-          className="min-w-0 flex-1 basis-64"
+          className="w-full"
           placeholder="e.g. Startup funding announced in the last 24 hours"
           value={topic}
           onChange={(e) => setTopic(e.target.value)}
@@ -47,17 +48,28 @@ export default function BriefingForm({ onCreated }: { onCreated: () => void }) {
           maxLength={500}
           required
         />
-        <Select
-          value={category}
-          onChange={(e) => setCategory(e.target.value as Category)}
-          title="Which kind of sources to search"
-        >
-          <option value="general">General</option>
-          <option value="news">News</option>
-          <option value="finance">Finance</option>
-        </Select>
+        {/* Radio buttons drawn as one switch: the checked one is orange */}
+        <div className="flex gap-1 rounded-xl border border-zinc-300 p-1 dark:border-zinc-700">
+          {Object.entries(CATEGORIES).map(([value, { label }]) => (
+            <label
+              key={value}
+              className="cursor-pointer rounded-lg px-3 py-1.5 text-sm font-medium transition hover:text-orange-600 has-checked:bg-orange-600 has-checked:text-white has-focus-visible:ring-3 has-focus-visible:ring-orange-500/40"
+            >
+              <input
+                type="radio"
+                name="category"
+                className="sr-only"
+                checked={category === value}
+                onChange={() => setCategory(value as Category)}
+              />
+              {label}
+            </label>
+          ))}
+        </div>
         <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
-        <Button disabled={busy}>Add</Button>
+        <Button disabled={busy} className="grow">
+          Add
+        </Button>
       </form>
       {error && <ErrorText>{error}</ErrorText>}
     </>

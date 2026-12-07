@@ -26,9 +26,9 @@ export default function UserMenu() {
   }
 
   return (
-    <div className="flex items-center gap-3">
-      {user && <span className={mutedClass}>{user.email}</span>}
-      <LinkButton onClick={signOut}>Sign out</LinkButton>
+    <div className="flex min-w-0 items-center gap-3">
+      {user && <span className={`truncate ${mutedClass}`}>{user.email}</span>}
+      <LinkButton onClick={signOut} className="shrink-0">Sign out</LinkButton>
     </div>
   );
 }

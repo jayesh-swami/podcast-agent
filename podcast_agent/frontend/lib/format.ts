@@ -1,0 +1,25 @@
+// "2026-12-04" -> "Friday, 4 December", in the browser's language
+export function formatDate(date: string) {
+  return new Date(`${date}T00:00`).toLocaleDateString(undefined, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+}
+
+// "08:00:00" -> "08:00" or "08:00 am", the way the browser's language writes it
+export function formatTime(time: string) {
+  return new Date(`2000-01-01T${time}`).toLocaleTimeString(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+// A UTC moment -> "Fri 08:00", in the browser's timezone
+export function formatNextRun(iso: string) {
+  return new Date(iso).toLocaleString(undefined, {
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}

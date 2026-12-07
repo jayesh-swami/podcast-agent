@@ -1,21 +1,13 @@
 // The few styled building blocks every page shares, so the Tailwind classes live in one place.
-import type { ButtonHTMLAttributes, InputHTMLAttributes, SelectHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
 
+import Icon, { type IconName } from "@/components/Icon";
 import type { EpisodeStatus } from "@/lib/types";
 
 export function Input({ className = "", ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
-      className={`rounded-md border border-zinc-300 bg-white px-3 py-2 outline-none focus:border-orange-600 dark:border-zinc-700 dark:bg-zinc-900 ${className}`}
-      {...props}
-    />
-  );
-}
-
-export function Select({ className = "", ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return (
-    <select
-      className={`rounded-md border border-zinc-300 bg-white px-3 py-2 outline-none focus:border-orange-600 dark:border-zinc-700 dark:bg-zinc-900 ${className}`}
+      className={`rounded-xl border border-zinc-300 bg-white px-4 py-2.5 transition outline-none focus:border-orange-500 focus:ring-3 focus:ring-orange-500/20 dark:border-zinc-700 dark:bg-zinc-950 ${className}`}
       {...props}
     />
   );
@@ -24,7 +16,7 @@ export function Select({ className = "", ...props }: SelectHTMLAttributes<HTMLSe
 export function Button({ className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
-      className={`rounded-md bg-orange-600 px-4 py-2 font-medium text-white hover:bg-orange-700 disabled:opacity-60 ${className}`}
+      className={`cursor-pointer rounded-xl bg-orange-600 px-5 py-2.5 font-semibold text-white transition hover:bg-orange-700 disabled:opacity-60 motion-safe:active:scale-95 ${className}`}
       {...props}
     />
   );
@@ -34,33 +26,91 @@ export function LinkButton({ className = "", ...props }: ButtonHTMLAttributes<HT
   return (
     <button
       type="button"
-      className={`text-sm text-zinc-500 underline hover:text-zinc-800 dark:hover:text-zinc-200 ${className}`}
+      className={`cursor-pointer text-sm underline transition hover:text-orange-600 dark:hover:text-orange-400 ${mutedClass} ${className}`}
       {...props}
     />
   );
 }
 
+// The top of a page: a big title and a grey line under it.
+export function PageTitle({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="mb-6">
+      <h1 className="text-3xl font-bold tracking-tight text-balance">{title}</h1>
+      <p className={`mt-1 ${mutedClass}`}>{children}</p>
+    </div>
+  );
+}
+
+// A small uppercase label above a bold value.
+export function Stat({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <div className="text-xs font-semibold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
+        {label}
+      </div>
+      <div className="text-lg font-semibold">{children}</div>
+    </div>
+  );
+}
+
+const ORANGE = "bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300";
+
+// An icon on a soft-colored square.
+export function IconSquare({ icon, color = ORANGE }: { icon: IconName; color?: string }) {
+  return (
+    <div className={`grid size-11 shrink-0 place-items-center rounded-xl ${color}`}>
+      <Icon name={icon} />
+    </div>
+  );
+}
+
+export function LatestTag() {
+  return (
+    <span className="rounded-full bg-orange-600 px-2.5 py-0.5 text-xs font-semibold text-white">
+      Latest
+    </span>
+  );
+}
+
 const BADGE_COLORS: Record<EpisodeStatus, string> = {
-  ready: "border-green-600 text-green-700 dark:text-green-400",
-  pending: "border-amber-500 text-amber-700 dark:text-amber-400",
-  failed: "border-red-600 text-red-700 dark:text-red-400",
+  ready: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300",
+  pending:
+    "bg-amber-100 text-amber-800 motion-safe:animate-pulse dark:bg-amber-500/15 dark:text-amber-300",
+  failed: "bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300",
 };
 
 export function StatusBadge({ status }: { status: EpisodeStatus }) {
   return (
-    <span className={`rounded-full border px-2 py-0.5 text-xs ${BADGE_COLORS[status]}`}>
+    <span
+      className={`rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${BADGE_COLORS[status]}`}
+    >
       {status}
     </span>
   );
 }
 
-export function ErrorText({ children }: { children: React.ReactNode }) {
+export function ErrorText({ children }: { children: ReactNode }) {
   return <p className="mt-2 text-sm text-red-600 dark:text-red-400">{children}</p>;
 }
 
-// A bordered list where each row is a <li>.
-export const listClass =
-  "divide-y divide-zinc-200 rounded-lg border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900";
-export const rowClass = "flex items-center justify-between gap-3 px-4 py-3";
-export const mutedClass = "text-sm text-zinc-500";
-export const headingClass = "mt-8 mb-3 font-semibold";
+// Grey blocks in the place of cards that are still loading.
+export function Loading() {
+  return (
+    <div className="space-y-3 motion-safe:animate-pulse" role="status" aria-label="Loading">
+      <div className="h-10 w-1/2 rounded-xl bg-zinc-200 dark:bg-zinc-800" />
+      <div className="h-28 rounded-2xl bg-zinc-200 dark:bg-zinc-800" />
+      <div className="h-28 rounded-2xl bg-zinc-200 dark:bg-zinc-800" />
+    </div>
+  );
+}
+
+export const cardClass =
+  "rounded-2xl border border-zinc-200 bg-white p-4 motion-safe:animate-rise dark:border-zinc-800 dark:bg-zinc-900";
+// A card that is a link: lifts on hover.
+export const linkCardClass = `${cardClass} flex items-center gap-4 transition hover:border-orange-500 hover:shadow-md motion-safe:hover:-translate-y-0.5 dark:hover:border-orange-500`;
+export const mutedClass = "text-sm text-zinc-500 dark:text-zinc-400";
+export const headingClass = "mt-8 mb-3 text-lg font-semibold";
+
+// Makes the cards of a list come in one after another.
+export const staggered = (index: number) => ({ animationDelay: `${Math.min(index, 8) * 60}ms` });

@@ -4,10 +4,22 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
-import { formatNextRun } from "@/components/BriefingTiles";
 import EpisodeList from "@/components/EpisodeList";
-import { ErrorText, LinkButton, headingClass, mutedClass } from "@/components/ui";
+import Icon from "@/components/Icon";
+import {
+  ErrorText,
+  IconSquare,
+  LinkButton,
+  Loading,
+  PageTitle,
+  Stat,
+  cardClass,
+  headingClass,
+  mutedClass,
+} from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
+import { CATEGORIES } from "@/lib/categories";
+import { formatNextRun, formatTime } from "@/lib/format";
 import type { Briefing, Episode } from "@/lib/types";
 
 // /briefings/7: one briefing and its episodes, newest first. Like /episodes/[id],
@@ -51,19 +63,24 @@ export default function BriefingPage() {
   }
 
   if (error) return <ErrorText>{error}</ErrorText>;
-  if (!briefing) return <p className={mutedClass}>Loading…</p>;
+  if (!briefing) return <Loading />;
+
+  const { label, icon, color } = CATEGORIES[briefing.category];
 
   return (
     <>
-      <Link href="/" className={`${mutedClass} hover:underline`}>
-        ← All briefings
+      <Link href="/" className={`mb-4 inline-flex items-center gap-1 hover:underline ${mutedClass}`}>
+        <Icon name="arrowLeft" className="size-4" /> All briefings
       </Link>
-      <h1 className="mt-4 text-2xl font-semibold">{briefing.topic}</h1>
-      <p className={`mt-1 ${mutedClass}`}>
-        <span className="capitalize">{briefing.category}</span> · daily at{" "}
-        {briefing.daily_time.slice(0, 5)} ({briefing.timezone}) · next{" "}
-        {formatNextRun(briefing.next_run_at)} · <LinkButton onClick={remove}>Delete</LinkButton>
-      </p>
+      <PageTitle title={briefing.topic}>
+        {label} · {briefing.timezone} · <LinkButton onClick={remove}>Delete</LinkButton>
+      </PageTitle>
+
+      <div className={`flex items-center gap-6 ${cardClass}`}>
+        <IconSquare icon={icon} color={color} />
+        <Stat label="Daily at">{formatTime(briefing.daily_time)}</Stat>
+        <Stat label="Next episode">{formatNextRun(briefing.next_run_at)}</Stat>
+      </div>
 
       <h2 className={headingClass}>Episodes</h2>
       <EpisodeList episodes={episodes} />

@@ -1,0 +1,60 @@
+# Emails ALERT_EMAIL about every failed request. Grafana reads this when it starts.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: api
+    folder: Podcast agent
+    interval: 30s
+    rules:
+      - uid: request-failed
+        title: RequestFailed
+        condition: any
+        noDataState: OK  # no data: nothing has failed yet
+        execErrState: OK
+        data:
+          # The failures of the last 5 minutes, one series per method, path and status.
+          # increase() misses the first failure of its kind: its counter has no earlier
+          # value to compare with. The second line adds the counters that are new.
+          - refId: failures
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: failures
+              instant: true
+              expr: |
+                sum by (method, path, status) (
+                  increase(podcast_failed_requests_total[5m]) > 0
+                  or (podcast_failed_requests_total unless podcast_failed_requests_total offset 5m)
+                )
+          - refId: any
+            datasourceUid: __expr__
+            model:
+              refId: any
+              type: threshold
+              expression: failures
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+
+contactPoints:
+  - orgId: 1
+    name: email
+    receivers:
+      - uid: email
+        type: email
+        disableResolveMessage: true  # no second email when the failures stop
+        settings:
+          addresses: $ALERT_EMAIL
+          singleEmail: true
+          subject: "Podcast agent: failed requests"
+          message: |
+            {{ range .Alerts.Firing }}{{ .Labels.method }} {{ .Labels.path }} {{ .Labels.status }}
+            {{ end }}
+
+policies:
+  - orgId: 1
+    receiver: email
+    group_by: [alertname]  # all failing requests in one email
+    group_wait: 10s
+    group_interval: 1m  # a new kind of failure is emailed this soon
+    repeat_interval: 15m  # reminder while the same one keeps failing

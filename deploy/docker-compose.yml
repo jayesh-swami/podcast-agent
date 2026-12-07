@@ -118,6 +118,15 @@ services:
       GF_AUTH_ANONYMOUS_ENABLED: "true"  # view without logging in
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/podcast-agent.json
+      # Alert emails (provisioning/alerting), through the Gmail account the mailer uses.
+      # Only if ALERT_EMAIL is set. Grafana doesn't start without an address, so it gets a dummy.
+      GF_SMTP_ENABLED: ${ALERT_EMAIL:+true}
+      ALERT_EMAIL: ${ALERT_EMAIL:-nobody@example.com}
+      GF_SMTP_HOST: smtp.gmail.com:587
+      GF_SMTP_USER: ${SMTP_USER:-}
+      GF_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      GF_SMTP_FROM_ADDRESS: ${SMTP_USER:-}
+      GF_SERVER_ROOT_URL: http://localhost:3001  # the links in the emails
     ports:
       - "127.0.0.1:3001:3000"  # 3000 is the frontend
     volumes:

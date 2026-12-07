@@ -65,6 +65,7 @@ sequenceDiagram
 - **Two LLMs, one client.** Evon and Gemini both offer an OpenAI-compatible chat API, so `research/llm.py` has one client with a preset for each, and `LLM_PROVIDER=evon|gemini` picks one for the agent and the writer. **The live deployment runs on Gemini** (`gemini-3.5-flash-lite`, set with `GEMINI_MODEL`), because Evon's daily token quota ran out during development. Evon is one setting away. Gemini's thinking can't be turned off, so it runs at its lowest level, without an output cap. How the two compare on scripts is under [Script quality](#script-quality).
 - **Every paid API behind a small interface.** `Searcher`, `ScriptWriter`, `Synthesizer` and `EmailSender` each have a real and a fake implementation, chosen at start-up. `FAKE_APIS=true` swaps Tavily, Evon, Gnani TTS and SMTP for fakes with the measured latencies, so the whole pipeline runs and is load tested without spending credits.
 - **Metrics.** The API serves `/metrics` (users, briefings, episodes by status, generation time, email delay, read from Postgres) and Prometheus scrapes RabbitMQ's queue depths. A provisioned Grafana dashboard shows where the backlog sits.
+- **An email for every failed request.** The API counts every response of 400 or above by route and status, except the "not signed in" ones that every visitor gets. Grafana checks the count every 30 s and emails me, so a bug users hit doesn't wait until someone reports it.
 
 ## Load tests
 

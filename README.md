@@ -138,11 +138,11 @@ uv run python scripts/load.py --briefings 100
 ## Tests
 
 ```sh
-make test    # 47 tests: 18 unit, 21 API and 8 worker tests, the last two against a separate test database
+make test    # 51 tests: 18 unit, 25 API and 8 worker tests, the last two against a separate test database
 make lint    # ruff
 ```
 
-The API tests cover sign-up, sign-in and sign-out, both quotas, briefing categories, episodes newest first, and that another user gets 404 for your briefing, its episodes, an episode and delete. They also check that a crash returns a clean error and that failed requests are counted. The worker tests run each handler with the fakes: a redelivered message isn't paid for twice, a failure is saved on the episode, an email goes out once. CI (GitHub Actions) runs lint, the migrations on an empty database with `alembic check` against the models, the tests against a Postgres service, and the frontend build.
+The API tests cover sign-up, sign-in and sign-out, both quotas, briefing categories, episodes newest first, and that another user gets 404 for your briefing, its episodes, an episode and delete. They also check that a crash returns a clean error, that failed requests are counted, and that the audio can be fetched in parts, which is how the player jumps to a position. The worker tests run each handler with the fakes: a redelivered message isn't paid for twice, a failure is saved on the episode, an email goes out once. CI (GitHub Actions) runs lint, the migrations on an empty database with `alembic check` against the models, the tests against a Postgres service, and the frontend build.
 
 ## Next steps
 

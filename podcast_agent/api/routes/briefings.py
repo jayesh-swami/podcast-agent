@@ -15,7 +15,9 @@ def create_briefing(req: BriefingCreate, user: CurrentUser, session: DbSession) 
     # for a cost guard; a hard limit would need a lock on the user row.
     if repo.count_for_user(user.id) >= MAX_BRIEFINGS_PER_USER:
         raise HTTPException(
-            status_code=409, detail=f"At most {MAX_BRIEFINGS_PER_USER} briefings per user"
+            status_code=409,
+            detail=f"You've used all {MAX_BRIEFINGS_PER_USER} of your briefings. "
+            "Delete one to add a new topic.",
         )
     briefing = repo.add(user.id, req.topic, req.category, req.daily_time, req.timezone)
     session.commit()

@@ -24,7 +24,9 @@ def signup(creds: Credentials, session: DbSession, response: Response) -> UserOu
     midnight = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
     if repo.count_created_since(midnight) >= MAX_SIGNUPS_PER_DAY:
         raise HTTPException(
-            status_code=429, detail="Sign-ups are full for today, try again tomorrow"
+            status_code=429,
+            detail=f"All {MAX_SIGNUPS_PER_DAY} new accounts for today are taken. "
+            "Please try again tomorrow.",
         )
     user = repo.add(creds.email, hash_password(creds.password))
     try:

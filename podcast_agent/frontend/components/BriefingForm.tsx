@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button, ErrorText, Input } from "@/components/ui";
 import { ApiError, post } from "@/lib/api";
@@ -8,12 +8,21 @@ import { CATEGORIES } from "@/lib/categories";
 import { userTimezone } from "@/lib/timezone";
 import type { Category } from "@/lib/types";
 
-export default function BriefingForm({ onCreated }: { onCreated: () => void }) {
+export default function BriefingForm({
+  briefingCount,
+  onCreated,
+}: {
+  briefingCount: number;
+  onCreated: () => void;
+}) {
   const [topic, setTopic] = useState("");
   const [category, setCategory] = useState<Category>("general");
   const [time, setTime] = useState(fiveMinutesFromNow);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  // "You've used all 3" is no longer true once one is deleted
+  useEffect(() => setError(""), [briefingCount]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

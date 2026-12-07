@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
+import DeleteBriefing from "@/components/DeleteBriefing";
 import EpisodeList from "@/components/EpisodeList";
 import Icon from "@/components/Icon";
 import {
   ErrorText,
   IconSquare,
-  LinkButton,
   Loading,
   PageTitle,
   Stat,
@@ -56,12 +56,6 @@ export default function BriefingPage() {
     return () => clearInterval(timer);
   }, [generating, load]);
 
-  async function remove() {
-    if (!briefing || !confirm(`Delete "${briefing.topic}" and all its episodes?`)) return;
-    await api(`/briefings/${briefing.id}`, { method: "DELETE" });
-    router.push("/");
-  }
-
   if (error) return <ErrorText>{error}</ErrorText>;
   if (!briefing) return <Loading />;
 
@@ -73,13 +67,18 @@ export default function BriefingPage() {
         <Icon name="arrowLeft" className="size-4" /> All briefings
       </Link>
       <PageTitle title={briefing.topic}>
-        {label} · {briefing.timezone} · <LinkButton onClick={remove}>Delete</LinkButton>
+        {label} · {briefing.timezone}
       </PageTitle>
 
       <div className={`flex items-center gap-6 ${cardClass}`}>
-        <IconSquare icon={icon} color={color} />
+        <div className="hidden sm:block">
+          <IconSquare icon={icon} color={color} />
+        </div>
         <Stat label="Daily at">{formatTime(briefing.daily_time)}</Stat>
         <Stat label="Next episode">{formatNextRun(briefing.next_run_at)}</Stat>
+        <div className="ml-auto">
+          <DeleteBriefing briefing={briefing} onDeleted={() => router.push("/")} />
+        </div>
       </div>
 
       <h2 className={headingClass}>Episodes</h2>

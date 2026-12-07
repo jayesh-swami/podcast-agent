@@ -13,10 +13,20 @@ export function Input({ className = "", ...props }: InputHTMLAttributes<HTMLInpu
   );
 }
 
-export function Button({ className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+const BUTTON_COLORS = {
+  orange: "bg-orange-600 text-white hover:bg-orange-700",
+  red: "bg-red-600 text-white hover:bg-red-700",
+  grey: "bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700",
+};
+
+export function Button({
+  className = "",
+  color = "orange",
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { color?: keyof typeof BUTTON_COLORS }) {
   return (
     <button
-      className={`cursor-pointer rounded-xl bg-orange-600 px-5 py-2.5 font-semibold text-white transition hover:bg-orange-700 disabled:opacity-60 motion-safe:active:scale-95 ${className}`}
+      className={`cursor-pointer rounded-xl px-5 py-2.5 font-semibold transition disabled:opacity-60 motion-safe:active:scale-95 ${BUTTON_COLORS[color]} ${className}`}
       {...props}
     />
   );

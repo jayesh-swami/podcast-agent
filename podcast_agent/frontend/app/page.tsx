@@ -47,11 +47,11 @@ export default function HomePage() {
 
       <div className={cardClass}>
         <h2 className="mb-3 text-lg font-semibold">New briefing</h2>
-        <BriefingForm onCreated={load} />
+        <BriefingForm briefingCount={briefings.length} onCreated={load} />
       </div>
 
       <h2 className={headingClass}>Topics</h2>
-      <BriefingTiles briefings={briefings} />
+      <BriefingTiles briefings={briefings} onDeleted={load} />
     </>
   );
 }

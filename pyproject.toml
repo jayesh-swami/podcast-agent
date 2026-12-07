@@ -10,6 +10,7 @@ dependencies = [
     "boto3>=1.40",
     "httpx>=0.29.0",
     "pydantic-settings>=2.11",
+    "tzdata>=2026.6",  # all timezone names: Debian leaves out Asia/Calcutta, which browsers in India send
 ]
 
 [build-system]

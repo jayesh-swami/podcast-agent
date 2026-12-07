@@ -32,6 +32,26 @@ def test_unknown_category_is_422(new_user):
     assert client.post("/briefings", json={**BRIEFING, "category": "sports"}).status_code == 422
 
 
+def test_old_timezone_name_is_accepted(new_user):
+    # Chrome reports India as Asia/Calcutta, the old name of Asia/Kolkata
+    client = new_user("a@example.com")
+    created = client.post("/briefings", json={**BRIEFING, "timezone": "Asia/Calcutta"})
+    assert created.status_code == 201
+
+
+def test_no_timezone_means_utc(new_user):
+    client = new_user("a@example.com")
+    body = {key: value for key, value in BRIEFING.items() if key != "timezone"}
+    created = client.post("/briefings", json=body)
+    assert created.status_code == 201
+    assert created.json()["timezone"] == "UTC"
+
+
+def test_unknown_timezone_is_422(new_user):
+    client = new_user("a@example.com")
+    assert client.post("/briefings", json={**BRIEFING, "timezone": "Mars/Base"}).status_code == 422
+
+
 def test_briefings_capped_per_user(new_user):
     client = new_user("a@example.com")
     for _ in range(MAX_BRIEFINGS_PER_USER):

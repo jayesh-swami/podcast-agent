@@ -1,4 +1,7 @@
+import zoneinfo
 from datetime import UTC, date, datetime, time
+
+import pytest
 
 from podcast_agent.common.schedule import local_date, next_run_at
 
@@ -43,3 +46,26 @@ def test_time_skipped_by_dst_still_runs_that_day():
     # 02:30 doesn't exist in Berlin on 29 Mar 2026 (02:00 jumps to 03:00); it still runs once
     run = next_run_at(time(2, 30), "Europe/Berlin", utc(2026, 3, 28, 12, 0))
     assert run.date() == date(2026, 3, 29)
+
+
+@pytest.fixture
+def no_system_timezones():
+    """Hide the operating system's timezone files, so only the tzdata package is left."""
+    system_paths = zoneinfo.TZPATH
+    zoneinfo.reset_tzpath(to=[])
+    zoneinfo.ZoneInfo.clear_cache()
+    yield
+    zoneinfo.reset_tzpath(to=system_paths)
+
+
+def test_old_names_known_without_the_system_files(no_system_timezones):
+    # Old names that browsers can still send. Debian's own list leaves them out.
+    old_names = {"Asia/Calcutta", "Asia/Katmandu", "Asia/Saigon", "Europe/Kiev"}
+    assert old_names <= zoneinfo.available_timezones()
+
+
+def test_old_and_new_name_run_at_the_same_moment(no_system_timezones):
+    now = utc(2026, 12, 3, 2, 0)
+    assert next_run_at(time(8, 0), "Asia/Calcutta", now) == next_run_at(
+        time(8, 0), "Asia/Kolkata", now
+    )

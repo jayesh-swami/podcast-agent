@@ -44,7 +44,7 @@ class BriefingCreate(BaseModel):
     topic: Topic
     category: Category = Category.GENERAL
     daily_time: time = Field(description="Local time of day, e.g. 08:00")
-    timezone: Timezone = "Asia/Kolkata"
+    timezone: Timezone = "UTC"
 
 
 class BriefingOut(BaseModel):

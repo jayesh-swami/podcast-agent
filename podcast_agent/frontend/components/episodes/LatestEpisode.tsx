@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import Icon from "@/components/Icon";
+import Icon from "@/components/ui/Icon";
 import { formatDate } from "@/lib/format";
 import type { Episode } from "@/lib/types";
 

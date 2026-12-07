@@ -1,6 +1,6 @@
 "use client";
 
-import Icon from "@/components/Icon";
+import Icon from "@/components/ui/Icon";
 
 // Switches the "dark" class on <html> and remembers the choice. The script in layout.tsx
 // reads it on the next visit. No state: the class decides which icon is shown.

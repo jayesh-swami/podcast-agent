@@ -1,4 +1,4 @@
-import type { IconName } from "@/components/Icon";
+import type { IconName } from "@/components/ui/Icon";
 import type { Category } from "@/lib/types";
 
 // How each category looks: its name, and the icon and color of its square.

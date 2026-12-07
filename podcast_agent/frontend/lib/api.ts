@@ -20,13 +20,13 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     window.location.href = "/login";
   }
   if (!res.ok) {
-    throw new ApiError(res.status, await errorMessage(res));
+    throw new ApiError(res.status, await readDetail(res));
   }
   return res.status === 204 ? (undefined as T) : res.json();
 }
 
 // FastAPI errors are {"detail": "..."}, or a list of field errors for a 422.
-async function errorMessage(res: Response): Promise<string> {
+async function readDetail(res: Response): Promise<string> {
   try {
     const { detail } = await res.json();
     if (typeof detail === "string") return detail;
@@ -37,3 +37,7 @@ async function errorMessage(res: Response): Promise<string> {
 
 export const post = <T>(path: string, body: unknown) =>
   api<T>(path, { method: "POST", body: JSON.stringify(body) });
+
+// What to show the user when a call failed: the API's own message if it gave one.
+export const errorMessage = (err: unknown, fallback = "Something went wrong") =>
+  err instanceof ApiError ? err.message : fallback;

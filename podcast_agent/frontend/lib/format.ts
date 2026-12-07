@@ -28,3 +28,15 @@ export function formatNextRun(iso: string) {
     minute: "2-digit",
   });
 }
+
+// The default time of a new briefing, "08:05": soon enough that the first episode is made right away (the
+// scheduler starts 30 minutes ahead), late enough to still be ahead when submitted.
+export function fiveMinutesFromNow() {
+  const t = new Date(Date.now() + 5 * 60_000);
+  return `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
+}
+
+// "https://www.example.com/news/1" -> "example.com"
+export function siteName(url: string) {
+  return URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, "") : url;
+}

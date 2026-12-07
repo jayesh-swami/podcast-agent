@@ -1,5 +1,5 @@
-import Bars from "@/components/Bars";
-import { cardClass, mutedClass } from "@/components/ui";
+import Bars from "@/components/ui/Bars";
+import { cardClass, mutedClass } from "@/components/ui/styles";
 import type { EpisodeDetail } from "@/lib/types";
 
 const STAGES = ["Researching and writing", "Recording", "Ready"];

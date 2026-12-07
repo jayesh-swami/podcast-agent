@@ -3,7 +3,8 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { LinkButton, mutedClass } from "@/components/ui";
+import LinkButton from "@/components/ui/LinkButton";
+import { mutedClass } from "@/components/ui/styles";
 import { api } from "@/lib/api";
 import type { User } from "@/lib/types";
 

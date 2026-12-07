@@ -27,12 +27,12 @@ export default function Player({ src }: { src: string }) {
       <Slider
         label="Position"
         valueText={formatDuration(time)}
-        className="mt-4 w-full"
+        className="mt-2 w-full"
         value={time}
         max={duration}
         onChange={seek}
       />
-      <div className="mt-2 flex justify-between text-sm tabular-nums">
+      <div className="flex justify-between text-sm tabular-nums">
         <span>{formatDuration(time)}</span>
         <span>{formatDuration(duration)}</span>
       </div>
@@ -45,7 +45,7 @@ export default function Player({ src }: { src: string }) {
         <RoundButton label={`Forward ${SKIP_S} seconds`} className="size-11" onClick={() => seek(time + SKIP_S)}>
           +{SKIP_S}
         </RoundButton>
-        <RoundButton label={`Speed ${speed}x`} className="absolute right-0 px-3 py-1.5" onClick={audio.nextSpeed}>
+        <RoundButton label={`Speed ${speed}x`} className="absolute right-0 h-11 px-3" onClick={audio.nextSpeed}>
           {speed}×
         </RoundButton>
       </div>

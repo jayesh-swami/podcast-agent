@@ -24,7 +24,7 @@ export function useBriefing(id: string) {
       setBriefing(b);
       setEpisodes(e);
     } catch (err) {
-      setError(errorMessage(err, "Could not load"));
+      setError(errorMessage(err));
     }
   }, [id]);
 
@@ -34,5 +34,10 @@ export function useBriefing(id: string) {
   const generating = startsNow || inProgress !== null;
   usePolling(load, generating);
 
-  return { briefing, episodes, inProgress, generating, error };
+  function retry() {
+    setError("");
+    load();
+  }
+
+  return { briefing, episodes, inProgress, generating, error, retry };
 }

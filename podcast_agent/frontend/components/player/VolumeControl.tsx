@@ -13,8 +13,8 @@ export default function VolumeControl({
   const muted = volume === 0;
 
   return (
-    <div className="absolute left-0 hidden items-center gap-2 sm:flex">
-      <RoundButton label={muted ? "Unmute" : "Mute"} className="p-2" onClick={() => onChange(muted ? 1 : 0)}>
+    <div className="absolute left-0 hidden items-center sm:flex">
+      <RoundButton label={muted ? "Unmute" : "Mute"} className="p-3" onClick={() => onChange(muted ? 1 : 0)}>
         <Icon name={muted ? "volumeOff" : "volume"} />
       </RoundButton>
       <Slider

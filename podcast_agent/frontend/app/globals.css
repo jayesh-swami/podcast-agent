@@ -8,7 +8,7 @@
   /* Our accent: Tailwind's orange, calmer. Change these to change it everywhere. */
   --color-orange-400: #e2946a;
   --color-orange-500: #d0703f;
-  --color-orange-600: #bf5b2c;
+  --color-orange-600: #b8562a;
   --color-orange-700: #a04a22;
 
   --animate-rise: rise 0.4s ease-out backwards;
@@ -26,6 +26,35 @@
       transform: scaleY(0.3);
     }
   }
+}
+
+/* A range input: a thin line, white up to the round thumb, in a box tall enough for a
+   finger. Chrome and Safari call the parts one thing, Firefox another, and one unknown name
+   makes a browser skip the whole rule, so each needs its own. */
+@utility slider {
+  @apply h-6 cursor-pointer appearance-none bg-transparent;
+
+  &::-webkit-slider-runnable-track {
+    @apply slider-track;
+  }
+  &::-moz-range-track {
+    @apply slider-track;
+  }
+  &::-webkit-slider-thumb {
+    @apply slider-thumb -mt-[5px] appearance-none;
+  }
+  &::-moz-range-thumb {
+    @apply slider-thumb;
+  }
+}
+
+@utility slider-track {
+  @apply h-1.5 rounded-full;
+  background: linear-gradient(to right, white var(--filled), rgb(255 255 255 / 0.3) var(--filled));
+}
+
+@utility slider-thumb {
+  @apply size-4 rounded-full border-none bg-white;
 }
 
 /* The browser's own controls (time picker, audio, scrollbars) follow the theme too. */

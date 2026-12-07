@@ -16,11 +16,16 @@ export function useEpisode(id: string) {
       setBriefing(await api<Briefing>(`/briefings/${e.briefing_id}`));
       setEpisode(e);
     } catch (err) {
-      setError(errorMessage(err, "Could not load"));
+      setError(errorMessage(err));
     }
   }, [id]);
 
   usePolling(load, episode?.status === "pending");
 
-  return { episode, briefing, error };
+  function retry() {
+    setError("");
+    load();
+  }
+
+  return { episode, briefing, error, retry };
 }

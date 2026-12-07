@@ -41,7 +41,7 @@ export default function DeleteBriefing({
         aria-label={`Delete "${briefing.topic}"`}
         title="Delete"
         // relative z-1: on the home page, above the link that covers the whole card
-        className="relative z-1 shrink-0 cursor-pointer rounded-xl p-2 text-zinc-500 transition hover:bg-red-100 hover:text-red-700 motion-safe:active:scale-90 dark:text-zinc-400 dark:hover:bg-red-500/15 dark:hover:text-red-300"
+        className="relative z-1 shrink-0 cursor-pointer rounded-xl p-3 text-zinc-500 transition hover:bg-red-100 hover:text-red-700 motion-safe:active:scale-90 dark:text-zinc-400 dark:hover:bg-red-500/15 dark:hover:text-red-300"
       >
         <Icon name="trash" />
       </button>

@@ -1,3 +1,5 @@
+import { signInUrl } from "@/lib/signIn";
+
 // All calls go to /api/..., which next.config.ts forwards to FastAPI.
 
 export class ApiError extends Error {
@@ -17,7 +19,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   // Signed out or session expired: back to the sign-in page. Not for the sign-in calls
   // themselves, where 401 just means a wrong password.
   if (res.status === 401 && path !== "/auth/login" && path !== "/auth/signup") {
-    window.location.href = "/login";
+    window.location.replace(signInUrl());
+    return new Promise(() => {}); // never answers: the page is about to go away
   }
   if (!res.ok) {
     throw new ApiError(res.status, await readDetail(res));
@@ -39,5 +42,5 @@ export const post = <T>(path: string, body: unknown) =>
   api<T>(path, { method: "POST", body: JSON.stringify(body) });
 
 // What to show the user when a call failed: the API's own message if it gave one.
-export const errorMessage = (err: unknown, fallback = "Something went wrong") =>
+export const errorMessage = (err: unknown, fallback = "Please check your connection and try again.") =>
   err instanceof ApiError ? err.message : fallback;

@@ -5,10 +5,12 @@ import { useState } from "react";
 
 import Button from "@/components/ui/Button";
 import ErrorText from "@/components/ui/ErrorText";
+import Field from "@/components/ui/Field";
 import Input from "@/components/ui/Input";
 import LinkButton from "@/components/ui/LinkButton";
 import { cardClass, mutedClass } from "@/components/ui/styles";
 import { errorMessage, post } from "@/lib/api";
+import { pageAfterSignIn } from "@/lib/signIn";
 import type { User } from "@/lib/types";
 
 // Signs in, or creates an account: the same two fields.
@@ -27,7 +29,7 @@ export default function SignInForm() {
     try {
       // The API sets the session cookie; the browser keeps it for later calls.
       await post<User>(`/auth/${mode}`, { email, password });
-      router.push("/");
+      router.push(pageAfterSignIn());
     } catch (err) {
       setError(errorMessage(err));
       setBusy(false);
@@ -39,21 +41,27 @@ export default function SignInForm() {
     <div className={`shadow-sm ${cardClass}`}>
       <h2 className="text-lg font-semibold">{signingUp ? "Create account" : "Sign in"}</h2>
       <form onSubmit={submit} className="mt-4 flex flex-col gap-3">
-        <Input
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-        <Input
-          type="password"
-          placeholder={signingUp ? "Password (8+ characters)" : "Password"}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          minLength={8}
-          required
-        />
+        <Field label="Email">
+          <Input
+            type="email"
+            autoComplete="email"
+            className="w-full"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+        </Field>
+        <Field label={signingUp ? "Password (8 or more characters)" : "Password"}>
+          <Input
+            type="password"
+            autoComplete={signingUp ? "new-password" : "current-password"}
+            className="w-full"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            minLength={8}
+            required
+          />
+        </Field>
         <Button disabled={busy}>{signingUp ? "Create account" : "Sign in"}</Button>
       </form>
       {error && <ErrorText>{error}</ErrorText>}

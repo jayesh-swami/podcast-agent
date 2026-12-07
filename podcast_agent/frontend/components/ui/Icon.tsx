@@ -1,5 +1,6 @@
 // The icons, as SVG paths on a 24x24 grid.
 const PATHS = {
+  alert: "M12 4l9.5 16h-19ZM12 10v4.5M12 17.2v.1",
   arrowLeft: "M19 12H5M11 6l-6 6 6 6",
   chart: "M4 17l5.5-5.5 4 4L20 9M15 9h5v5",
   check: "M5 12.5l4.5 4.5L19 7.5",

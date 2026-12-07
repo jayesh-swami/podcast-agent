@@ -6,11 +6,12 @@ import BriefingSummary from "@/components/briefings/BriefingSummary";
 import EpisodeList from "@/components/episodes/EpisodeList";
 import EpisodeProgress from "@/components/episodes/EpisodeProgress";
 import BackLink from "@/components/layout/BackLink";
-import ErrorText from "@/components/ui/ErrorText";
+import ErrorPage from "@/components/layout/ErrorPage";
 import Loading from "@/components/ui/Loading";
 import PageTitle from "@/components/ui/PageTitle";
 import { headingClass } from "@/components/ui/styles";
 import { useBriefing } from "@/hooks/useBriefing";
+import { usePageTitle } from "@/hooks/usePageTitle";
 import { CATEGORIES } from "@/lib/categories";
 
 // /briefings/7: one briefing and its episodes, newest first. Like /episodes/[id],
@@ -18,10 +19,11 @@ import { CATEGORIES } from "@/lib/categories";
 export default function BriefingPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { briefing, episodes, inProgress, generating, error } = useBriefing(id);
+  const { briefing, episodes, inProgress, generating, error, retry } = useBriefing(id);
+  usePageTitle(briefing?.topic);
 
   // Once the page is loaded, one failed check isn't worth replacing it with an error
-  if (error && !briefing) return <ErrorText>{error}</ErrorText>;
+  if (error && !briefing) return <ErrorPage message={error} onRetry={retry} />;
   if (!briefing) return <Loading />;
 
   return (

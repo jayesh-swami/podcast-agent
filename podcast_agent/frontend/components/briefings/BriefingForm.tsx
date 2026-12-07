@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import CategorySwitch from "@/components/briefings/CategorySwitch";
 import ExampleTopics from "@/components/briefings/ExampleTopics";
 import Button from "@/components/ui/Button";
 import ErrorText from "@/components/ui/ErrorText";
+import Field from "@/components/ui/Field";
 import Input from "@/components/ui/Input";
 import { errorMessage, post } from "@/lib/api";
 import { fiveMinutesFromNow } from "@/lib/format";
@@ -14,10 +15,8 @@ import type { Briefing, Category } from "@/lib/types";
 
 // A new briefing: topic, category and time.
 export default function BriefingForm({
-  briefingCount,
   onCreated,
 }: {
-  briefingCount: number;
   onCreated: (briefing: Briefing) => void;
 }) {
   const [topic, setTopic] = useState("");
@@ -25,9 +24,6 @@ export default function BriefingForm({
   const [time, setTime] = useState(fiveMinutesFromNow);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-
-  // "You've used all 3" is no longer true once one is deleted
-  useEffect(() => setError(""), [briefingCount]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -51,18 +47,22 @@ export default function BriefingForm({
 
   return (
     <>
-      <form onSubmit={submit} className="flex flex-wrap gap-3">
-        <Input
-          className="w-full"
-          placeholder="e.g. Startup funding announced in the last 24 hours"
-          value={topic}
-          onChange={(e) => setTopic(e.target.value)}
-          minLength={3}
-          maxLength={500}
-          required
-        />
+      <form onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-3">
+        <Field label="Topic" className="w-full">
+          <Input
+            className="w-full"
+            placeholder="e.g. Startup funding announced in the last 24 hours"
+            value={topic}
+            onChange={(e) => setTopic(e.target.value)}
+            minLength={3}
+            maxLength={500}
+            required
+          />
+        </Field>
         <CategorySwitch value={category} onChange={setCategory} />
-        <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
+        <Field label="Arrives daily at">
+          <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
+        </Field>
         <Button disabled={busy} className="grow">
           {busy ? "Adding…" : "Add"}
         </Button>

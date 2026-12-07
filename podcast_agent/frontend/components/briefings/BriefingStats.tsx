@@ -2,9 +2,8 @@ import IconSquare from "@/components/ui/IconSquare";
 import Stat from "@/components/ui/Stat";
 import { cardClass } from "@/components/ui/styles";
 import { formatNextRun } from "@/lib/format";
+import { MAX_BRIEFINGS } from "@/lib/limits";
 import type { Briefing } from "@/lib/types";
-
-const MAX_BRIEFINGS = 3; // MAX_BRIEFINGS_PER_USER in podcast_agent/api/constants.py
 
 const statCardClass = `flex flex-col gap-3 sm:flex-row sm:items-center ${cardClass}`;
 

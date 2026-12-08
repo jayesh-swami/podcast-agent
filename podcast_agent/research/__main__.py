@@ -3,9 +3,9 @@
 import asyncio
 import logging
 
-from podcast_agent.api.db.repositories import WorkerEpisodeRepository
-from podcast_agent.api.db.session import SessionLocal
 from podcast_agent.common import mq
+from podcast_agent.common.db.repositories import WorkerEpisodeRepository
+from podcast_agent.common.db.session import SessionLocal
 from podcast_agent.research.handler import ResearchHandler
 from podcast_agent.research.llm import chat_model
 from podcast_agent.research.searchers.agent import AgentSearcher

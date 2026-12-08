@@ -5,10 +5,10 @@ from fastapi import Cookie, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from podcast_agent.api.constants import SESSION_COOKIE
-from podcast_agent.api.db.models import User
-from podcast_agent.api.db.repositories import UserRepository
-from podcast_agent.api.db.session import SessionLocal
 from podcast_agent.api.security import user_id_from_token
+from podcast_agent.common.db.models import User
+from podcast_agent.common.db.repositories import UserRepository
+from podcast_agent.common.db.session import SessionLocal
 from podcast_agent.common.storage import AudioStorage
 
 

@@ -2,9 +2,9 @@ import pytest
 from fastapi.testclient import TestClient
 from prometheus_client import REGISTRY
 
-from podcast_agent.api.db.repositories import BriefingRepository
 from podcast_agent.api.errors import FAILED_REQUESTS
 from podcast_agent.api.main import app
+from podcast_agent.common.db.repositories import BriefingRepository
 
 
 @pytest.fixture

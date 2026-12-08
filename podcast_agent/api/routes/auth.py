@@ -4,7 +4,6 @@ from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy.exc import IntegrityError
 
 from podcast_agent.api.constants import MAX_SIGNUPS_PER_DAY
-from podcast_agent.api.db.repositories import UserRepository
 from podcast_agent.api.dependencies import CurrentUser, DbSession
 from podcast_agent.api.schema import Credentials, UserOut
 from podcast_agent.api.security import (
@@ -13,6 +12,7 @@ from podcast_agent.api.security import (
     set_session_cookie,
     verify_password,
 )
+from podcast_agent.common.db.repositories import UserRepository
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 

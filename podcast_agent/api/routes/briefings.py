@@ -1,9 +1,9 @@
 from fastapi import APIRouter, HTTPException
 
 from podcast_agent.api.constants import MAX_BRIEFINGS_PER_USER
-from podcast_agent.api.db.repositories import BriefingRepository, EpisodeRepository
 from podcast_agent.api.dependencies import CurrentUser, DbSession
 from podcast_agent.api.schema import BriefingCreate, BriefingOut, EpisodeSummary
+from podcast_agent.common.db.repositories import BriefingRepository, EpisodeRepository
 
 router = APIRouter(prefix="/briefings", tags=["briefings"])
 

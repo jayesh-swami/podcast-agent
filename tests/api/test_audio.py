@@ -2,9 +2,9 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from podcast_agent.api.db.models import Episode
 from podcast_agent.api.dependencies import get_storage
 from podcast_agent.api.main import app
+from podcast_agent.common.db.models import Episode
 from podcast_agent.common.enums import EpisodeStatus
 from podcast_agent.common.storage import Mp3, RangeError
 

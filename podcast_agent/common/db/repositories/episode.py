@@ -1,7 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from podcast_agent.api.db.models import Briefing, Episode
+from podcast_agent.common.db.models import Briefing, Episode
 
 
 class EpisodeRepository:

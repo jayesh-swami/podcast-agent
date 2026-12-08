@@ -3,7 +3,7 @@ from datetime import datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from podcast_agent.api.db.models import User
+from podcast_agent.common.db.models import User
 
 
 class UserRepository:

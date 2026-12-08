@@ -18,9 +18,9 @@ from datetime import UTC, datetime, timedelta
 import httpx
 from sqlalchemy import delete, select
 
-from podcast_agent.api.db.models import Briefing, Episode, User
-from podcast_agent.api.db.session import SessionLocal
 from podcast_agent.common import mq
+from podcast_agent.common.db.models import Briefing, Episode, User
+from podcast_agent.common.db.session import SessionLocal
 from podcast_agent.common.enums import EpisodeStatus
 from podcast_agent.common.settings import CommonSettings
 

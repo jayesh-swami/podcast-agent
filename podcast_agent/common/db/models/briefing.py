@@ -3,9 +3,10 @@ from datetime import datetime, time
 from sqlalchemy import DateTime, Enum, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from podcast_agent.api.constants import MAX_TOPIC_LENGTH
-from podcast_agent.api.db.models.base import AuditMixin, Base
+from podcast_agent.common.db.models.base import AuditMixin, Base
 from podcast_agent.common.enums import Category
+
+MAX_TOPIC_LENGTH = 500
 
 
 class Briefing(Base, AuditMixin):

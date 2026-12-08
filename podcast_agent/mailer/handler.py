@@ -3,7 +3,7 @@ scheduler at the delivery time) and emails the owner a link to the episode, once
 
 import logging
 
-from podcast_agent.api.db.repositories import WorkerEpisodeRepository
+from podcast_agent.common.db.repositories import WorkerEpisodeRepository
 from podcast_agent.mailer.sender import EmailSender
 
 logger = logging.getLogger("mailer")

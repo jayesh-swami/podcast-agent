@@ -4,7 +4,7 @@ from sqlalchemy import DateTime, Enum, ForeignKey, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from podcast_agent.api.db.models.base import AuditMixin, Base
+from podcast_agent.common.db.models.base import AuditMixin, Base
 from podcast_agent.common.enums import EpisodeStatus
 
 

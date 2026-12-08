@@ -3,8 +3,8 @@ the news, writes the script, saves it and passes the episode on to podcast.tts."
 
 import logging
 
-from podcast_agent.api.db.repositories import WorkerEpisodeRepository
 from podcast_agent.common import mq
+from podcast_agent.common.db.repositories import WorkerEpisodeRepository
 from podcast_agent.research.script_writer import ScriptWriter
 from podcast_agent.research.searcher import Searcher
 

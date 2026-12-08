@@ -5,9 +5,9 @@ from datetime import UTC, date, datetime, time
 
 import pytest
 
-from podcast_agent.api.db.models import Briefing, Episode, User
-from podcast_agent.api.db.repositories import WorkerEpisodeRepository
 from podcast_agent.common import mq
+from podcast_agent.common.db.models import Briefing, Episode, User
+from podcast_agent.common.db.repositories import WorkerEpisodeRepository
 from podcast_agent.common.enums import EpisodeStatus
 from podcast_agent.mailer.handler import MailerHandler
 from podcast_agent.mailer.sender import EmailSender

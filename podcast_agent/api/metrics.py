@@ -8,7 +8,7 @@ from prometheus_client.core import GaugeMetricFamily
 from prometheus_client.registry import Collector
 from sqlalchemy import text
 
-from podcast_agent.api.db.session import engine
+from podcast_agent.common.db.session import engine
 
 WINDOW_MINUTES = 5
 

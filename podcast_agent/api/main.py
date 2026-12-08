@@ -5,11 +5,11 @@ from fastapi import FastAPI, HTTPException, Response
 from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY, generate_latest
 from sqlalchemy import text
 
-from podcast_agent.api.db.session import engine
 from podcast_agent.api.errors import add_error_handling
 from podcast_agent.api.metrics import EpisodeCollector
 from podcast_agent.api.routes import auth, briefings, episodes
 from podcast_agent.api.settings import settings
+from podcast_agent.common.db.session import engine
 from podcast_agent.common.storage import AudioStorage
 
 

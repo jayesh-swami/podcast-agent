@@ -11,7 +11,7 @@ from datetime import UTC, date, datetime
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
-from podcast_agent.api.db.models import Briefing, Episode, User
+from podcast_agent.common.db.models import Briefing, Episode, User
 from podcast_agent.common.enums import Category, EpisodeStatus
 
 

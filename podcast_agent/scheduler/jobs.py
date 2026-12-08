@@ -10,8 +10,8 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from podcast_agent.api.db.models import Briefing, Episode
 from podcast_agent.common import mq
+from podcast_agent.common.db.models import Briefing, Episode
 from podcast_agent.common.enums import EpisodeStatus
 from podcast_agent.common.schedule import local_date, next_run_at
 

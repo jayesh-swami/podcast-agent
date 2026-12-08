@@ -1,7 +1,7 @@
 from datetime import UTC, date, datetime
 
 from podcast_agent.api.constants import MAX_BRIEFINGS_PER_USER
-from podcast_agent.api.db.models import Episode
+from podcast_agent.common.db.models import Episode
 from podcast_agent.common.enums import EpisodeStatus
 
 BRIEFING = {

@@ -6,8 +6,8 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
-from podcast_agent.api.db.models import Base
 from podcast_agent.api.settings import settings
+from podcast_agent.common.db.models import Base
 
 TEST_DB = f"{settings.postgres_db}_test"
 

@@ -4,7 +4,8 @@ from zoneinfo import available_timezones
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
-from podcast_agent.api.constants import MAX_TOPIC_LENGTH, MIN_PASSWORD_LENGTH
+from podcast_agent.api.constants import MIN_PASSWORD_LENGTH
+from podcast_agent.common.db.models.briefing import MAX_TOPIC_LENGTH
 from podcast_agent.common.enums import Category, EpisodeStatus
 
 TIMEZONES = available_timezones()

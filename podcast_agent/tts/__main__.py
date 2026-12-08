@@ -4,9 +4,9 @@ one request at a time."""
 import asyncio
 import logging
 
-from podcast_agent.api.db.repositories import WorkerEpisodeRepository
-from podcast_agent.api.db.session import SessionLocal
 from podcast_agent.common import mq
+from podcast_agent.common.db.repositories import WorkerEpisodeRepository
+from podcast_agent.common.db.session import SessionLocal
 from podcast_agent.common.storage import AudioStorage
 from podcast_agent.tts.handler import TtsHandler
 from podcast_agent.tts.settings import settings

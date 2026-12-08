@@ -2,9 +2,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Response
 
-from podcast_agent.api.db.repositories import EpisodeRepository
 from podcast_agent.api.dependencies import CurrentUser, DbSession, get_storage
 from podcast_agent.api.schema import EpisodeDetail, EpisodeSummary
+from podcast_agent.common.db.repositories import EpisodeRepository
 from podcast_agent.common.storage import AudioStorage, RangeError
 
 router = APIRouter(prefix="/episodes", tags=["episodes"])

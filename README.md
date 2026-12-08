@@ -159,8 +159,8 @@ The API tests cover sign-up, sign-in and sign-out, both quotas, briefing categor
 ## Layout
 
 ```
-podcast_agent/common/      shared settings, enums, RabbitMQ helpers, schedule maths, S3 storage
-podcast_agent/api/         FastAPI routes, auth, database models and repositories, migrations, metrics
+podcast_agent/common/      shared by every service: database models and repositories, settings, enums, RabbitMQ helpers, schedule maths, S3 storage
+podcast_agent/api/         FastAPI routes, auth, migrations, metrics
 podcast_agent/scheduler/   queues due briefings and emails, re-queues stuck episodes
 podcast_agent/research/    handler, searcher and script writer interfaces, searchers/ (agent, Tavily, fake), writers/ (LLM, fake), llm.py (Evon or Gemini)
 podcast_agent/tts/         handler, script chunks, synthesizer interface, synthesizers/ (Gnani, fake)

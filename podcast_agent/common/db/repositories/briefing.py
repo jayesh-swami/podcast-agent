@@ -3,7 +3,7 @@ from datetime import UTC, datetime, time
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from podcast_agent.api.db.models import Briefing
+from podcast_agent.common.db.models import Briefing
 from podcast_agent.common.enums import Category
 from podcast_agent.common.schedule import next_run_at
 

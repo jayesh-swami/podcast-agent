@@ -3,9 +3,9 @@
 import asyncio
 import logging
 
-from podcast_agent.api.db.repositories import WorkerEpisodeRepository
-from podcast_agent.api.db.session import SessionLocal
 from podcast_agent.common import mq
+from podcast_agent.common.db.repositories import WorkerEpisodeRepository
+from podcast_agent.common.db.session import SessionLocal
 from podcast_agent.mailer.handler import MailerHandler
 from podcast_agent.mailer.senders.fake import FakeSender
 from podcast_agent.mailer.senders.smtp import SmtpSender

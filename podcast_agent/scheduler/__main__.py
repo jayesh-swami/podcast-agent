@@ -4,8 +4,8 @@ import asyncio
 import logging
 from datetime import UTC, datetime
 
-from podcast_agent.api.db.session import SessionLocal
 from podcast_agent.common import mq
+from podcast_agent.common.db.session import SessionLocal
 from podcast_agent.common.settings import CommonSettings
 from podcast_agent.scheduler.jobs import queue_due_briefings, queue_emails, sweep_stuck
 

@@ -3,7 +3,7 @@ chunk by chunk, stores the mp3 and marks the episode ready."""
 
 import logging
 
-from podcast_agent.api.db.repositories import WorkerEpisodeRepository
+from podcast_agent.common.db.repositories import WorkerEpisodeRepository
 from podcast_agent.common.storage import AudioStorage
 from podcast_agent.tts.chunks import split_script
 from podcast_agent.tts.synthesizer import Synthesizer

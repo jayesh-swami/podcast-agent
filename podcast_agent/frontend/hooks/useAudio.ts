@@ -1,4 +1,4 @@
-import { useRef, useState, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 
 const SPEEDS = [1, 1.25, 1.5, 2];
 
@@ -14,6 +14,9 @@ export function useAudio() {
   const [speed, setSpeed] = useState(1);
   const [volume, setVolume] = useState(1);
   const [failed, setFailed] = useState(false);
+
+  // The audio may have loaded before React started listening to its events
+  useEffect(() => setDuration(ref.current?.duration || 0), []);
 
   const events = {
     onPlay: () => setPlaying(true),

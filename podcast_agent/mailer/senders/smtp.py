@@ -4,7 +4,7 @@ import smtplib
 from email.message import EmailMessage
 from email.utils import formataddr
 
-from podcast_agent.mailer.sender import EmailSender
+from podcast_agent.mailer.sender import Email, EmailSender
 
 
 class SmtpSender(EmailSender):
@@ -13,12 +13,13 @@ class SmtpSender(EmailSender):
         self._password = password
         self._from_name = from_name
 
-    def send(self, to: str, subject: str, body: str) -> None:
+    def send(self, email: Email) -> None:
         message = EmailMessage()
         message["From"] = formataddr((self._from_name, self._user))
-        message["To"] = to
-        message["Subject"] = subject
-        message.set_content(body)
+        message["To"] = email.to
+        message["Subject"] = email.subject
+        message.set_content(email.text)
+        message.add_alternative(email.html, subtype="html")
         with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as smtp:
             smtp.starttls()
             smtp.login(self._user, self._password)

@@ -148,7 +148,7 @@ uv run python scripts/load.py --briefings 100
 ## Tests
 
 ```sh
-make test    # 62 tests: 28 unit, 25 API and 9 worker tests, the last two against a separate test database
+make test    # 65 tests: 31 unit, 25 API and 9 worker tests, the last two against a separate test database
 make lint    # ruff
 ```
 

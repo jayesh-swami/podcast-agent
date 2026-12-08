@@ -27,6 +27,7 @@ class EmailTask:
     to: str
     topic: str
     episode_date: date
+    script: str
 
 
 class WorkerEpisodeRepository:
@@ -88,6 +89,7 @@ class WorkerEpisodeRepository:
                     Episode.status,
                     Episode.emailed_at,
                     Episode.episode_date,
+                    Episode.script,
                     Briefing.topic,
                     User.email,
                 )
@@ -97,7 +99,7 @@ class WorkerEpisodeRepository:
             ).one_or_none()
         if row is None or row.status != EpisodeStatus.READY or row.emailed_at is not None:
             return None
-        return EmailTask(row.email, row.topic, row.episode_date)
+        return EmailTask(row.email, row.topic, row.episode_date, row.script)
 
     def mark_emailed(self, episode_id: int) -> None:
         self._update(episode_id, Episode.emailed_at.is_(None), emailed_at=datetime.now(UTC))

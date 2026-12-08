@@ -10,7 +10,7 @@ from podcast_agent.common.db.models import Briefing, Episode, User
 from podcast_agent.common.db.repositories import WorkerEpisodeRepository
 from podcast_agent.common.enums import EpisodeStatus
 from podcast_agent.mailer.handler import MailerHandler
-from podcast_agent.mailer.sender import EmailSender
+from podcast_agent.mailer.sender import Email, EmailSender
 from podcast_agent.research.handler import ResearchHandler
 from podcast_agent.research.searcher import no_report
 from podcast_agent.research.searchers.fake import FakeSearcher
@@ -44,10 +44,10 @@ class MemoryStorage:
 
 class OutboxSender(EmailSender):
     def __init__(self) -> None:
-        self.sent: list[tuple[str, str]] = []
+        self.sent: list[Email] = []
 
-    def send(self, to, subject, body):
-        self.sent.append((to, subject))
+    def send(self, email):
+        self.sent.append(email)
 
 
 def make_episode(sessions, **values) -> int:
@@ -173,7 +173,9 @@ def test_mailer_sends_once(sessions):
     handler = MailerHandler(WorkerEpisodeRepository(sessions), sender, "https://app.example")
     handler.handle(episode_id)
     handler.handle(episode_id)  # a redelivery
-    assert sender.sent == [("a@example.com", "Your briefing is ready: AI in India")]
+    (email,) = sender.sent
+    assert (email.to, email.subject) == ("a@example.com", "New episode: AI in India")
+    assert f"https://app.example/episodes/{episode_id}" in email.text
     assert load(sessions, episode_id).emailed_at is not None
 
 

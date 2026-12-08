@@ -4,6 +4,7 @@ scheduler at the delivery time) and emails the owner a link to the episode, once
 import logging
 
 from podcast_agent.common.db.repositories import WorkerEpisodeRepository
+from podcast_agent.mailer.episode_email import episode_email
 from podcast_agent.mailer.sender import EmailSender
 
 logger = logging.getLogger("mailer")
@@ -22,14 +23,8 @@ class MailerHandler:
         task = self._episodes.email_task(episode_id)
         if task is None:
             return  # deleted, not ready, or a redelivery of one already sent
-        self._sender.send(
-            to=task.to,
-            subject=f"Your briefing is ready: {task.topic}",
-            body=(
-                f'Your five-minute briefing on "{task.topic}" for {task.episode_date} is ready.\n\n'
-                f"Listen here: {self._app_url}/episodes/{episode_id}\n"
-            ),
-        )
+        episode_url = f"{self._app_url}/episodes/{episode_id}"
+        self._sender.send(episode_email(task, episode_url, self._app_url))
         # If the worker dies before this, the email goes out twice on the retry: at
         # least once, like every stage here.
         self._episodes.mark_emailed(episode_id)

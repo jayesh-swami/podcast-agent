@@ -4,7 +4,7 @@ A daily research briefing, delivered as a podcast. You sign in, add a topic and 
 
 **Live:** https://35.234.214.222.sslip.io (sign-up is limited to 10 new accounts a day and 3 briefings per account, see [Limits](#limits))
 
-Two small [LangChain](https://www.langchain.com) agents do the research and the writing. The research and the voice are the workload. The project is mostly about the system around them: one queue per stage, retries that never pay twice for the same step, and a pipeline that scales stage by stage, measured with load tests.
+Two small [LangChain](https://www.langchain.com) agents do the research and the writing. The research and the voice are the workload. The project is mostly about the system around them: one queue per stage, retries that never pay twice for the same step, and a pipeline that scales stage by stage. In load tests it went from 4 to 57 episodes a minute.
 
 ```mermaid
 flowchart LR
@@ -68,6 +68,7 @@ sequenceDiagram
   - Both implement the interfaces below, so the handler didn't change.
 - **Two LLMs, one setting.** `LLM_PROVIDER=evon|gemini` picks the chat model in `research/llm.py`, and the rest of the code uses either the same way. Evon has an OpenAI-compatible API, so it runs on LangChain's OpenAI model. Gemini offers one too, but it signs its tool calls and wants the signature back, which that model drops, so it runs on LangChain's Gemini model. **The live deployment runs on Gemini** (`gemini-3.5-flash-lite`, set with `GEMINI_MODEL`), because Evon's daily token quota ran out during development. How the two compare on scripts is under [Script quality](#script-quality).
 - **Every paid API behind a small interface.** `Searcher`, `ScriptWriter`, `Synthesizer` and `EmailSender` each have a real and a fake implementation, chosen at start-up. `FAKE_APIS=true` swaps Tavily, the LLM, Gnani TTS and SMTP for fakes with the measured latencies, so the whole pipeline runs and is load tested without spending credits.
+- **A frontend that shows the pipeline.** Next.js and Tailwind, without a component library. Adding a briefing opens its page, which follows the episode from research to ready. The player seeks by asking the API for part of the mp3 (HTTP Range), and the light or dark theme is remembered.
 - **Metrics.** The API serves `/metrics` (users, briefings, episodes by status, generation time, email delay, read from Postgres) and Prometheus scrapes RabbitMQ's queue depths. A provisioned Grafana dashboard shows where the backlog sits.
 - **An email for every failed request.** The API counts every response of 400 or above by route and status, except the "not signed in" ones that every visitor gets. Grafana checks the count every 30 s and emails me, so a bug users hit doesn't wait until someone reports it.
 - **Logs in one place.** On the server, every container logs to Google Cloud's Logs Explorer through Docker's `gcplogs` driver, with no extra container. A redeploy doesn't delete them, and searching for an episode id follows it through every worker.
@@ -117,6 +118,7 @@ Each search uses Tavily with the briefing's category (general, news or finance),
 
 - **Evon allows 100,000 tokens a day per account,** which resets at midnight IST. Researching and writing one episode took 5,100 and 5,900 tokens in two runs, so about 17 to 19 episodes a day. Past that, research fails with HTTP 429 and the episode ends as failed after its retries.
 - **Gnani allows 20 TTS WebSockets at once per account,** so there is one TTS worker, with 16. Whether Tavily and the LLM keep up at that rate isn't tested.
+- **Free quotas are now the ceiling, not speed.** Tavily's free plan has 1,000 credits a month, and an episode's 2 or 3 searches cost 4 to 6, so about 160 to 250 episodes a month. Gmail sends about 500 emails a day.
 - **Quotas,** because the public deployment spends my credits: 3 briefings per account (one episode per briefing a day, so at most 3 episodes a day per user) and 10 new accounts a day.
 - **The agents only research and write.** The order of the stages is fixed in code, which keeps an episode's cost and retries predictable.
 - **The script check only catches broken scripts.** Nothing verifies that a script is true, on topic or long enough. That is what the eval set below is for.
@@ -161,6 +163,9 @@ The API tests cover sign-up, sign-in and sign-out, both quotas, briefing categor
 - **Failure tests.** Kill a worker mid-task, restart RabbitMQ and Postgres, stop the scheduler, and check that every briefing still gets one episode.
 - **Delete the audio with the data.** Deleting a briefing deletes its episode rows, but their mp3s stay in the bucket. A daily cleanup job would delete objects whose episode no longer exists, which also covers account deletion once it is added (there is no delete-account endpoint yet).
 - **Older audio.** Move episodes older than a few days to a smaller format or a colder storage class with an S3 lifecycle rule.
+- **Alert on failed episodes.** An email when a message lands in `podcast.dead`, like the one for failed requests.
+- **Serve the audio from storage.** Every play goes through the API and the frontend on one small VM. Signed links to S3 with a CDN in front would take that load off.
+- **A real email service,** like Amazon SES, behind the same `EmailSender` interface.
 - **Kubernetes with autoscaling.** One Deployment per service, with the research, TTS and mailer workers scaled on their queue's depth (KEDA's RabbitMQ scaler) instead of CPU, since a backlog is what shows a stage is short of workers. The TTS maximum stays at what Gnani's plan allows. Managed Postgres and S3, CI pushing images and rolling them out.
 
 ## Layout
@@ -172,7 +177,7 @@ podcast_agent/scheduler/   queues due briefings and emails, re-queues stuck epis
 podcast_agent/research/    handler, searcher and script writer interfaces, searchers/ (agent, Tavily, fake), writers/ (agent, fake), llm.py (Evon or Gemini)
 podcast_agent/tts/         handler, script chunks, synthesizer interface, synthesizers/ (Gnani, fake)
 podcast_agent/mailer/      handler, sender interface, senders/ (Gmail SMTP, fake)
-podcast_agent/frontend/    Next.js app (sign-in, briefings, episodes)
+podcast_agent/frontend/    Next.js app: app/ (pages), components/ (one folder per part), hooks/ (data loading), lib/
 deploy/                    docker-compose.yml, Dockerfiles, Caddy, Prometheus and Grafana config
 scripts/                   load test and API smoke tests
 tests/                     unit/, api/ and workers/

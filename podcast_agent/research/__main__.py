@@ -6,8 +6,8 @@ import logging
 from podcast_agent.api.db.repositories import WorkerEpisodeRepository
 from podcast_agent.api.db.session import SessionLocal
 from podcast_agent.common import mq
-from podcast_agent.research import llm
 from podcast_agent.research.handler import ResearchHandler
+from podcast_agent.research.llm import chat_model
 from podcast_agent.research.searchers.agent import AgentSearcher
 from podcast_agent.research.searchers.fake import FakeSearcher
 from podcast_agent.research.searchers.tavily import TavilySearcher
@@ -25,10 +25,7 @@ logging.getLogger("research").info(
 if settings.fake_apis:
     searcher, writer = FakeSearcher(), FakeWriter()
 else:
-    if settings.llm_provider == "gemini":
-        model = llm.gemini(settings.gemini_api_key, settings.gemini_model)
-    else:
-        model = llm.evon(settings.gnani_api_key)
+    model = chat_model(settings)
     # The LLM picks the search queries, Tavily runs them
     searcher = AgentSearcher(model, TavilySearcher(settings.tavily_api_key))
     writer = LlmWriter(model)

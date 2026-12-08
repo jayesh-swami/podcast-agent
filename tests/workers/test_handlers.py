@@ -31,7 +31,7 @@ class CountingSearcher(FakeSearcher):
 
 class FailingWriter(FakeWriter):
     def write(self, topic, sources):
-        raise RuntimeError("Evon is down")
+        raise RuntimeError("the LLM is down")
 
 
 class MemoryStorage:
@@ -116,7 +116,7 @@ def test_research_failure_is_saved_and_raised(sessions):
     with pytest.raises(RuntimeError):
         handler.handle(episode_id)
     episode = load(sessions, episode_id)
-    assert episode.error == "Research: Evon is down"
+    assert episode.error == "Research: the LLM is down"
     assert episode.script is None
 
 

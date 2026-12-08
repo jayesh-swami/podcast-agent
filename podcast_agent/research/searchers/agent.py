@@ -23,7 +23,7 @@ MAX_SEARCHES = 3  # bounds the cost: Tavily credits and LLM tokens per episode
 SOURCES_PER_SEARCH = 4  # the best few of each search, so the writer's prompt stays small
 SNIPPET_CHARS = 200  # the LLM sees titles and a snippet; the writer gets the full text
 
-# {today} is filled in per call: without the date, Evon once searched for "... 2023".
+# {today} is filled in per call: without the date, an LLM may search for news of years ago.
 SYSTEM_PROMPT = (
     "Today is {today}. You research today's news for a daily audio briefing. "
     "Always respond in English. "

@@ -1,8 +1,8 @@
 """The LLM turns the sources into a spoken briefing, and rewrites it if our check rejects it.
 
-The prompt was tuned on Evon, which mirrors its format (bulleted instructions came back as
-bullets in the script), so the instructions are prose, with the data in tags. A short script
-stays short: asking for more length on thin sources made Evon pad. See the README.
+LLMs mirror the format of a prompt (bulleted instructions came back as bullets in the script),
+so the instructions are prose, with the data in tags. A short script stays short: asking for
+more length on thin sources only added padding. `make eval` scores the result.
 """
 
 from langchain.agents import create_agent
@@ -24,7 +24,7 @@ SYSTEM_PROMPT = (
     "say so briefly instead of inventing news. Don't give yourself a name."
 )
 
-# A structure instead of a word count, which Evon ignored. Prose, not bullets.
+# A structure instead of a word count. Prose, not bullets.
 INSTRUCTION = (
     "Write the script of today's briefing on the topic above, about five minutes when spoken. "
     "Begin directly with a greeting of one or two sentences that names the topic. Then cover "

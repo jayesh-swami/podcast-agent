@@ -18,16 +18,15 @@ def chat_model(settings: ResearchSettings) -> BaseChatModel:
             timeout=60,
             max_retries=4,
         )
-    # Evon copies OpenAI's API, but wants the key in its own header. Its Cloudflare rejects
-    # some user agents.
+    # Evon offers OpenAI's API, with the key in a header of its own
     key = settings.gnani_api_key
     return ChatOpenAI(
         base_url="https://api.vachana.ai/v1",
         api_key=key,
         default_headers={"X-API-Key-ID": key, "User-Agent": "podcast-agent/0.1"},
         model="evon-v3.5",
-        reasoning_effort="none",  # with it on, Evon only thought and wrote nothing
-        max_tokens=2000,  # a script is ~1,100; Evon once looped until it was stopped
+        reasoning_effort="none",  # writing a script from sources doesn't need it
+        max_tokens=2000,  # a script is ~1,100
         timeout=60,
         max_retries=4,
     )

@@ -1,5 +1,5 @@
 """The script writer interface: sources in, a spoken script out. Implementations are in
-writers/ (Gnani's Evon LLM, and a fake for load tests)."""
+writers/ (an LLM, and a fake for load tests)."""
 
 from abc import ABC, abstractmethod
 

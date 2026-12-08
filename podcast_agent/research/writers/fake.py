@@ -1,4 +1,4 @@
-"""A stand-in for Evon: no API call or cost, a fixed script after a delay."""
+"""A stand-in for the LLM: no API call or cost, a fixed script after a delay."""
 
 import time
 

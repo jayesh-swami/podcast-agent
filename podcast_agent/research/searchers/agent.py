@@ -39,7 +39,7 @@ class AgentSearcher(Searcher):
         self._model = model
         self._searcher = searcher
 
-    def search(self, topic: str, category: str, report: Report = no_report) -> list[Source]:
+    def search(self, topic: str, report: Report = no_report) -> list[Source]:
         """Let the agent search until it stops -> return what it found, each article once.
         If that's nothing, search the topic as it is."""
         found: dict[str, Source] = {}
@@ -48,7 +48,7 @@ class AgentSearcher(Searcher):
         @tool
         def search(query: str) -> str:
             """Search news and articles published in the last 24 hours."""
-            sources = self._searcher.search(query, category)[:SOURCES_PER_SEARCH]
+            sources = self._searcher.search(query)[:SOURCES_PER_SEARCH]
             logger.info("agent search: %r, %d sources", query, len(sources))
             report(f"Searched for “{query}” and found {count_articles(sources)}")
             for source in sources:
@@ -66,7 +66,7 @@ class AgentSearcher(Searcher):
             ],
         )
         agent.invoke({"messages": [("user", f"<topic>{topic}</topic>")]})
-        return list(found.values()) or self._searcher.search(topic, category)
+        return list(found.values()) or self._searcher.search(topic)
 
 
 def _summary(sources: list[Source]) -> str:

@@ -5,7 +5,6 @@ import DeleteBriefing from "@/components/briefings/DeleteBriefing";
 import IconSquare from "@/components/ui/IconSquare";
 import Stat from "@/components/ui/Stat";
 import { linkCardClass, mutedClass } from "@/components/ui/styles";
-import { CATEGORIES } from "@/lib/categories";
 import { formatNextRun, formatTime } from "@/lib/format";
 import type { Briefing } from "@/lib/types";
 
@@ -19,11 +18,9 @@ export default function BriefingCard({
   onDeleted: () => void;
   style: CSSProperties;
 }) {
-  const { label, icon, color } = CATEGORIES[briefing.category];
-
   return (
     <div className={`relative ${linkCardClass}`} style={style}>
-      <IconSquare icon={icon} color={color} />
+      <IconSquare icon="news" />
       <div className="min-w-0 flex-1">
         {/* after:inset-0 stretches the link over the card. The delete button can't be
             inside the link, so it sits on top of it. */}
@@ -33,9 +30,7 @@ export default function BriefingCard({
         >
           {briefing.topic}
         </Link>
-        <div className={mutedClass}>
-          {label} · daily at {formatTime(briefing.daily_time)}
-        </div>
+        <div className={mutedClass}>Daily at {formatTime(briefing.daily_time)}</div>
       </div>
       <div className="hidden shrink-0 text-right sm:block">
         <Stat label="Next">{formatNextRun(briefing.next_run_at)}</Stat>

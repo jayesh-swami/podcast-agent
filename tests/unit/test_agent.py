@@ -16,7 +16,7 @@ class RecordingSearcher(Searcher):
     def __init__(self) -> None:
         self.queries: list[str] = []
 
-    def search(self, topic, category, report=no_report):
+    def search(self, topic, report=no_report):
         self.queries.append(topic)
         # Two results per query; "shared" comes back from every query
         return [
@@ -38,9 +38,7 @@ def searcher():
 
 
 def run(searcher: Searcher, replies: list[AIMessage] | Iterator[AIMessage]) -> list[Source]:
-    return AgentSearcher(ScriptedModel(messages=iter(replies)), searcher).search(
-        "startup news", "news"
-    )
+    return AgentSearcher(ScriptedModel(messages=iter(replies)), searcher).search("startup news")
 
 
 def test_searches_what_the_llm_asks_until_it_stops(searcher):
@@ -56,7 +54,7 @@ def test_searches_what_the_llm_asks_until_it_stops(searcher):
 def test_searches_are_reported(searcher):
     steps = []
     model = ScriptedModel(messages=iter([ask_for("funding Bengaluru"), DONE]))
-    AgentSearcher(model, searcher).search("startup news", "news", steps.append)
+    AgentSearcher(model, searcher).search("startup news", steps.append)
     assert steps == ["Searched for “funding Bengaluru” and found 2 articles"]
 
 
@@ -86,7 +84,7 @@ def test_bad_arguments_fall_back_to_the_topic(searcher):
 
 def test_failed_search_fails_the_episode():
     class BrokenSearcher(Searcher):
-        def search(self, topic, category, report=no_report):
+        def search(self, topic, report=no_report):
             raise RuntimeError("Tavily is down")
 
     # Not swallowed by the agent: the handler saves it and the scheduler retries later

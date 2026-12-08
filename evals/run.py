@@ -21,13 +21,13 @@ from podcast_agent.research.searchers.tavily import TavilySearcher
 from podcast_agent.research.settings import settings
 from podcast_agent.research.writers.llm import LlmWriter
 
-TOPICS = {
-    "Startup funding in Bengaluru": "finance",
-    "AI regulation in Europe": "news",
-    "New space missions": "news",
-    "Indian stock market today": "finance",
-    "Indian cricket team": "news",
-}
+TOPICS = [
+    "Startup funding in Bengaluru",
+    "AI regulation in Europe",
+    "New space missions",
+    "Indian stock market today",
+    "Indian cricket team",
+]
 SCRIPTS_PER_TOPIC = 3
 CHARS_PER_MINUTE = 14.6 * 60  # measured on Gnani's voice
 GOOD_MINUTES = (4, 6)
@@ -38,7 +38,7 @@ ARTICLES, RESULTS = DATA / "articles.json", DATA / "results.json"
 
 def save_articles() -> None:
     searcher = AgentSearcher(chat_model(settings), TavilySearcher(settings.tavily_api_key))
-    found = {topic: searcher.search(topic, category) for topic, category in TOPICS.items()}
+    found = {topic: searcher.search(topic) for topic in TOPICS}
     DATA.mkdir(exist_ok=True)
     ARTICLES.write_text(json.dumps({t: [vars(s) for s in ss] for t, ss in found.items()}, indent=1))
     for topic, sources in found.items():

@@ -15,21 +15,7 @@ def test_create_and_list(new_user):
     client = new_user("a@example.com")
     created = client.post("/briefings", json=BRIEFING)
     assert created.status_code == 201
-    assert created.json()["category"] == "general"  # the default
     assert [b["topic"] for b in client.get("/briefings").json()] == [BRIEFING["topic"]]
-
-
-def test_category_is_kept(new_user):
-    client = new_user("a@example.com")
-    assert (
-        client.post("/briefings", json={**BRIEFING, "category": "finance"}).json()["category"]
-        == "finance"
-    )
-
-
-def test_unknown_category_is_422(new_user):
-    client = new_user("a@example.com")
-    assert client.post("/briefings", json={**BRIEFING, "category": "sports"}).status_code == 422
 
 
 def test_old_timezone_name_is_accepted(new_user):

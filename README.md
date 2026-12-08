@@ -102,13 +102,13 @@ On the real API, a 4.4-minute episode took 16.5 s of TTS for 3 chunks over one W
 
 `make eval` scores the scripts the writer makes. It isn't part of the tests: it calls the real LLMs and gives a score instead of pass or fail. It writes 3 scripts on each of 5 topics, always from the same saved articles, and a stronger LLM (`gemini-3.6-flash`) lists every claim in them.
 
-| Question | Result on Gemini, 15 scripts |
-|---|---|
-| Claims backed by the articles | **273 of 277 (99%)** |
-| Scripts with no off-topic story | **5 of 15** |
-| Scripts of 4 to 6 minutes | 10 of 15 |
+| 15 scripts on Gemini | At first | Now |
+|---|---|---|
+| Scripts with no off-topic story | 5 | **13** |
+| Scripts of 4 to 6 minutes | 10 | **13** |
+| Claims backed by the articles | 99% | **99%** (346 of 350) |
 
-- **The scripts are true, but they wander.** The prompt asks for five stories, so when the search finds fewer good ones, the LLM fills up with the rest. A script on startup funding in Bengaluru told a story about fighter jets.
+- **The search was the problem, not the writing.** The first scripts were true but wandered: one on startup funding in Bengaluru told a story about fighter jets. A stricter prompt kept them on topic but cut them to 3 minutes on average, because there weren't enough good articles. Briefings had a category then (general, news or finance) that set the kind of search. Measured on the same 5 topics, general found 32 articles that were on topic, news 12 and finance 2. So now every search is general, and the prompt is the old one.
 - **The judge had to be checked too.** It called stories off topic that weren't in the script, and of the first 10 claims it rejected, at least 6 were in the articles. Now it must quote what it talks about, code checks that the quote is real, and rejected claims get a second look.
 
 ### What shaped the prompt
@@ -119,7 +119,7 @@ On the real API, a 4.4-minute episode took 16.5 s of TTS for 3 chunks over one W
 - **The agent is told today's date.** Without it, it once searched for news from 2023.
 - **Broken scripts are rejected.** One that is empty or repeats a paragraph goes back to the LLM, so no TTS is paid for it.
 
-Each search uses Tavily with the briefing's category (general, news or finance), the last 24 hours and advanced depth, leaves out social sites (Facebook, Instagram, LinkedIn, Reddit, Quora, Pinterest, TikTok, Threads), drops stubs under 300 characters and orders sources by relevance.
+Each search uses Tavily's general search, the last 24 hours and advanced depth, leaves out social sites (Facebook, Instagram, LinkedIn, Reddit, Quora, Pinterest, TikTok, Threads), drops stubs under 300 characters and orders sources by relevance.
 
 ## Limits
 
@@ -155,12 +155,12 @@ uv run python scripts/load.py --briefings 100
 ## Tests
 
 ```sh
-make test    # 65 tests: 31 unit, 25 API and 9 worker tests, the last two against a separate test database
+make test    # 63 tests: 31 unit, 23 API and 9 worker tests, the last two against a separate test database
 make lint    # ruff
 make eval    # scores the scripts, see Script quality (real LLM calls; run make eval-articles once first)
 ```
 
-The API tests cover sign-up, sign-in and sign-out, both quotas, briefing categories, episodes newest first, and that another user gets 404 for your briefing, its episodes, an episode and delete. They also check that a crash returns a clean error, that failed requests are counted, and that the audio can be fetched in parts, which is how the player jumps to a position. The unit tests run both agents with a scripted LLM: the search and rewrite limits hold, and a bad script gets one rewrite. The worker tests run each handler with the fakes: a redelivered message isn't paid for twice, a failure is saved on the episode, an email goes out once. CI (GitHub Actions) runs lint, the migrations on an empty database with `alembic check` against the models, the tests against a Postgres service, and the frontend build.
+The API tests cover sign-up, sign-in and sign-out, both quotas, episodes newest first, and that another user gets 404 for your briefing, its episodes, an episode and delete. They also check that a crash returns a clean error, that failed requests are counted, and that the audio can be fetched in parts, which is how the player jumps to a position. The unit tests run both agents with a scripted LLM: the search and rewrite limits hold, and a bad script gets one rewrite. The worker tests run each handler with the fakes: a redelivered message isn't paid for twice, a failure is saved on the episode, an email goes out once. CI (GitHub Actions) runs lint, the migrations on an empty database with `alembic check` against the models, the tests against a Postgres service, and the frontend build.
 
 ## Next steps
 
@@ -168,7 +168,7 @@ The API tests cover sign-up, sign-in and sign-out, both quotas, briefing categor
 - **Pause briefings nobody plays.** An episode costs the same whether or not someone listens. After 3 unplayed ones, stop and email the owner to ask if they still want it. This needs a record of when an episode is played.
 - **Language selection.** A language per briefing, so an episode can be in Hindi or another Indian language. Gnani's TTS already takes a language code (we send `en-IN`), and the writer's prompt now asks for English, so the language would go from the briefing into both. The voice and the prompt would need checking per language.
 - **Plan the script story by story.** Write one paragraph per chosen story and join them, so the length is set in code instead of left to the model.
-- **Keep scripts on topic.** Ask for up to five stories instead of five, and measure it with `make eval`. The same eval can compare Evon with Gemini, other search providers, and the agent's own queries with searching the topic as typed.
+- **More from the eval.** Compare Evon with Gemini, other search providers, and the agent's own queries with searching the topic as typed. The results above are 15 scripts on one day's news, so a bigger set comes first.
 - **Failure tests.** Kill a worker mid-task, restart RabbitMQ and Postgres, stop the scheduler, and check that every briefing still gets one episode.
 - **Delete the audio with the data.** Deleting a briefing deletes its episode rows, but their mp3s stay in the bucket. A daily cleanup job would delete objects whose episode no longer exists, which also covers account deletion once it is added (there is no delete-account endpoint yet).
 - **Older audio.** Move episodes older than a few days to a smaller format or a colder storage class with an S3 lifecycle rule.

@@ -23,14 +23,15 @@ class TavilySearcher(Searcher):
     def __init__(self, api_key: str) -> None:
         self._api_key = api_key
 
-    def search(self, topic: str, category: str, report: Report = no_report) -> list[Source]:
-        """category is Tavily's search topic: general, news or finance."""
+    def search(self, topic: str, report: Report = no_report) -> list[Source]:
         response = httpx.post(
             "https://api.tavily.com/search",
             headers={"Authorization": f"Bearer {self._api_key}"},
             json={
                 "query": topic,
-                "topic": category,
+                # Not "news" or "finance": on 5 topics, general found 32 articles that were on
+                # topic, news 12 and finance 2
+                "topic": "general",
                 "time_range": "day",  # published in the last 24 hours
                 # Up to 3 chunks of ~800 characters per source (basic: ~500), more
                 # relevant, for 2 Tavily credits per search instead of 1

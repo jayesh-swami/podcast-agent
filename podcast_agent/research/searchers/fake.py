@@ -11,7 +11,7 @@ class FakeSearcher(Searcher):
     def __init__(self, seconds: float = 3) -> None:
         self._seconds = seconds
 
-    def search(self, topic: str, category: str, report: Report = no_report) -> list[Source]:
+    def search(self, topic: str, report: Report = no_report) -> list[Source]:
         time.sleep(self._seconds)
         report(f"Searched for “{topic}” and found 3 articles")
         return [

@@ -24,9 +24,9 @@ class CountingSearcher(FakeSearcher):
         super().__init__(seconds=0)
         self.calls = 0
 
-    def search(self, topic, category, report=no_report):
+    def search(self, topic, report=no_report):
         self.calls += 1
-        return super().search(topic, category, report)
+        return super().search(topic, report)
 
 
 class FailingWriter(FakeWriter):

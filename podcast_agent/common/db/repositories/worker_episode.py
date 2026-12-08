@@ -12,13 +12,12 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from podcast_agent.common.db.models import Briefing, Episode, User
-from podcast_agent.common.enums import Category, EpisodeStatus
+from podcast_agent.common.enums import EpisodeStatus
 
 
 @dataclass(frozen=True)
 class ResearchTask:
     topic: str
-    category: Category
     script: str | None  # set already when a redelivery comes after a lost publish
 
 
@@ -40,13 +39,13 @@ class WorkerEpisodeRepository:
         """What to research, or None if the episode is gone or no longer pending."""
         with self._sessions() as session:
             row = session.execute(
-                select(Episode.status, Episode.script, Briefing.topic, Briefing.category)
+                select(Episode.status, Episode.script, Briefing.topic)
                 .join(Briefing)
                 .where(Episode.id == episode_id)
             ).one_or_none()
         if row is None or row.status != EpisodeStatus.PENDING:
             return None
-        return ResearchTask(row.topic, row.category, row.script)
+        return ResearchTask(row.topic, row.script)
 
     def save_script(self, episode_id: int, script: str, sources: list[dict]) -> None:
         """Only if no other delivery saved a script first (compare-and-set)."""

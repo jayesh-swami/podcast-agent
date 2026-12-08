@@ -32,7 +32,7 @@ class ResearchHandler:
             report = partial(self._episodes.add_step, episode_id)
             try:
                 report("Deciding what to search for")
-                sources = self._searcher.search(task.topic, task.category, report)
+                sources = self._searcher.search(task.topic, report)
                 report(f"Writing a script from {count_articles(sources)}")
                 script = self._writer.write(task.topic, sources)
             except Exception as exc:

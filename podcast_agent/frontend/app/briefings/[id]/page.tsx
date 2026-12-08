@@ -12,7 +12,6 @@ import PageTitle from "@/components/ui/PageTitle";
 import { headingClass } from "@/components/ui/styles";
 import { useBriefing } from "@/hooks/useBriefing";
 import { usePageTitle } from "@/hooks/usePageTitle";
-import { CATEGORIES } from "@/lib/categories";
 
 // /briefings/7: one briefing and its episodes, newest first. Like /episodes/[id],
 // the folder name [id] makes "7" available as params.id.
@@ -29,9 +28,7 @@ export default function BriefingPage() {
   return (
     <>
       <BackLink href="/">All briefings</BackLink>
-      <PageTitle title={briefing.topic}>
-        {CATEGORIES[briefing.category].label} · {briefing.timezone}
-      </PageTitle>
+      <PageTitle title={briefing.topic}>{briefing.timezone}</PageTitle>
       <BriefingSummary briefing={briefing} onDeleted={() => router.push("/")} />
       {generating && (
         <div className="mt-3">

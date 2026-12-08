@@ -28,7 +28,7 @@ def no_report(step: str) -> None:
 
 class Searcher(ABC):
     @abstractmethod
-    def search(self, topic: str, category: str, report: Report = no_report) -> list[Source]:
+    def search(self, topic: str, report: Report = no_report) -> list[Source]:
         """Sources on the topic from the last 24 hours, most relevant first."""
 
 

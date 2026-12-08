@@ -84,13 +84,14 @@ sequenceDiagram
 | 4 | 80 | 4 processes | 8 processes | 27.6 /min | 98 s / 174 s | research |
 | 6 | 80 | **1 async process × 16** | 16 processes | 62.2 /min | 50 s / 77 s | tts |
 | 7 | 100 | 1 async process × 16 | **1 async process × 20** | **70.5 /min** | 50 s / 85 s | tts |
+| 8 | 100 | 1 async process × 16 | 1 async process × 16 | 57.2 /min | 63 s / 105 s | tts |
 
 - **TTS is the bottleneck,** as the numbers predict. 4.2 episodes a minute matches 60 / 13.8 s, and more research workers change nothing (run 2). The backlog just moves to the tts queue.
 - **The bottleneck moves when a stage scales.** With 8 TTS copies, research becomes the limit (run 4, the same with 16 copies).
 - **Async workers did more than extra processes.** One research process with 16 episodes in flight beat four single-message processes, 62.2 against 27.6 a minute (run 6).
-- **Run 7 stands in for Gnani's WebSocket API,** which allows 20 connections at once on the current plan, against one active REST request. One TTS process at concurrency 20 gives 70.5 episodes a minute, and only the TTS service would have to change. The next limits are research at 16 in flight (~120 a minute) and then the mailer.
+- **Run 7 is the most Gnani's plan allows, run 8 is how the app runs now.** Gnani takes 20 TTS WebSockets at once per account, and the TTS worker uses 16, which leaves a few for testing. After that, the next limits are research at 16 in flight (~120 a minute) and then the mailer.
 
-On the real APIs, one five-minute episode took 14 s of TTS for 3 chunks and is a 2.4 MB mp3 at 64 kbps. With one REST request at a time, that is about 4 episodes a minute per Gnani account.
+On the real API, a 4.4-minute episode took 16.5 s of TTS for 3 chunks over one WebSocket and is a 2.1 MB mp3 at 64 kbps. 20 WebSockets at once barely slowed each other down: a short text took 3.1 s each (median), against 2.8 s alone. So 16 at once should voice about 58 episodes a minute, close to run 8. It is one short burst, not a long run.
 
 ## Script quality
 
@@ -115,7 +116,7 @@ Each search uses Tavily with the briefing's category (general, news or finance),
 ## Limits
 
 - **Evon allows 100,000 tokens a day per account,** which resets at midnight IST. Researching and writing one episode took 5,100 and 5,900 tokens in two runs, so about 17 to 19 episodes a day. Past that, research fails with HTTP 429 and the episode ends as failed after its retries.
-- **Gnani TTS runs one REST request at a time,** about 4 episodes a minute (see above).
+- **Gnani allows 20 TTS WebSockets at once per account,** so there is one TTS worker, with 16. Whether Tavily and the LLM keep up at that rate isn't tested.
 - **Quotas,** because the public deployment spends my credits: 3 briefings per account (one episode per briefing a day, so at most 3 episodes a day per user) and 10 new accounts a day.
 - **The agents only research and write.** The order of the stages is fixed in code, which keeps an episode's cost and retries predictable.
 - **The script check only catches broken scripts.** Nothing verifies that a script is true, on topic or long enough. That is what the eval set below is for.
@@ -138,14 +139,14 @@ make up FAKE_APIS=true RESEARCH_CONCURRENCY=16 TTS_CONCURRENCY=20   # run 7
 uv run python scripts/load.py --briefings 100
 ```
 
-`make up RESEARCH=2 MAILER=2` sets the processes per worker. Keep `TTS_CONCURRENCY=1` with the real Gnani API. `make` lists every target, including running each service on the host (`make db mq storage migrate`, then `make run-api`, `make run-scheduler`, `make run-research`, ...).
+`make up RESEARCH=2 MAILER=2` sets the processes per worker. With the real Gnani API, keep one TTS process and `TTS_CONCURRENCY` under 20. `make` lists every target, including running each service on the host (`make db mq storage migrate`, then `make run-api`, `make run-scheduler`, `make run-research`, ...).
 
 **Deployment:** a GCP e2-medium VM (asia-south1) runs the same compose file with Caddy in front for HTTPS (`COMPOSE_PROFILES=public`, a free `<ip>.sslip.io` domain). Deploying is `git pull && make up ENGINE=docker` on the VM. The whole stack idles at about 1.2 GB of RAM (measured on a laptop).
 
 ## Tests
 
 ```sh
-make test    # 57 tests: 24 unit, 25 API and 8 worker tests, the last two against a separate test database
+make test    # 60 tests: 27 unit, 25 API and 8 worker tests, the last two against a separate test database
 make lint    # ruff
 ```
 
@@ -153,7 +154,6 @@ The API tests cover sign-up, sign-in and sign-out, both quotas, briefing categor
 
 ## Next steps
 
-- **WebSocket TTS.** 20 connections at once instead of one REST request, the change run 7 simulates. Only `tts/synthesizers/gnani.py` and `TTS_CONCURRENCY` change.
 - **Reuse episodes across users.** Embed each topic and look for an episode made in the last 30 minutes on a topic close enough. If there is one, reuse its script and its mp3, with no search, LLM or TTS call. pgvector in the same Postgres is enough at this size.
 - **Language selection.** A language per briefing, so an episode can be in Hindi or another Indian language. Gnani's TTS already takes a language code (we send `en-IN`), and the writer's prompt now asks for English, so the language would go from the briefing into both. The voice and the prompt would need checking per language.
 - **Plan the script story by story.** Write one paragraph per chosen story and join them, so the length is set in code instead of left to the model.

@@ -1,5 +1,5 @@
-"""TTS worker: consumes podcast.tts. Run ONE copy with concurrency 1: Gnani allows
-one request at a time."""
+"""TTS worker: consumes podcast.tts. Run ONE copy: each episode in progress holds a
+WebSocket to Gnani, which allows 20 at once per account."""
 
 import asyncio
 import logging
@@ -14,7 +14,7 @@ from podcast_agent.tts.synthesizers.fake import FakeSynthesizer
 from podcast_agent.tts.synthesizers.gnani import GnaniSynthesizer
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
-logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("websockets").setLevel(logging.WARNING)
 logging.getLogger("tts").info("fake APIs: %s", settings.fake_apis)
 
 if settings.fake_apis:

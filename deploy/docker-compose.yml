@@ -79,12 +79,11 @@ services:
     env_file: .env
     environment:
       <<: *in-compose
-      CONCURRENCY: ${RESEARCH_CONCURRENCY:-8}  # episodes in flight per process
+      CONCURRENCY: ${RESEARCH_CONCURRENCY:-16}  # episodes in flight per process
     depends_on: [api, mq]
     restart: unless-stopped
 
-  # Keep one copy (concurrency 1, the default) with the real Gnani API: it allows one
-  # request at a time.
+  # Keep one copy with the real Gnani API: it allows 20 WebSockets at once per account.
   tts:
     image: localhost/podcast-agent-app
     logging: *logging
@@ -92,9 +91,9 @@ services:
     env_file: .env
     environment:
       <<: *in-compose
-      # 1 for Gnani's REST API. More only with FAKE_APIS=true, standing in for its
-      # WebSocket API (20 connections at once on the current plan).
-      CONCURRENCY: ${TTS_CONCURRENCY:-1}
+      # WebSockets to Gnani at once, a few below the 20 it allows: local tests with the same
+      # account count too.
+      CONCURRENCY: ${TTS_CONCURRENCY:-16}
     depends_on: [api, mq, storage]
     restart: unless-stopped
 

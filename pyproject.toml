@@ -13,6 +13,7 @@ dependencies = [
     "pydantic-settings>=2.11",
     "sqlalchemy>=2.0",
     "tzdata>=2026.6",  # all timezone names: Debian leaves out Asia/Calcutta, which browsers in India send
+    "websockets>=17.0",
 ]
 
 [build-system]

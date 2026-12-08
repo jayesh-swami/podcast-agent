@@ -6,14 +6,14 @@ ENGINE ?= podman
 # The compose file lives in deploy/; the repo root stays the project directory, so .env resolves.
 COMPOSE ?= $(ENGINE) compose -f deploy/docker-compose.yml --project-directory .
 # make up RESEARCH=4 MAILER=2 FAKE_APIS=true: copies per worker, and fake APIs for load tests.
-# TTS stays 1 with the real Gnani API (one request at a time); more only with FAKE_APIS=true.
-# RESEARCH_CONCURRENCY=8 / TTS_CONCURRENCY=1 / MAILER_CONCURRENCY=4: messages each copy handles at once.
+# TTS stays 1 copy with the real Gnani API (20 WebSockets at once per account); more only with FAKE_APIS=true.
+# RESEARCH_CONCURRENCY=16 / TTS_CONCURRENCY=16 / MAILER_CONCURRENCY=4: messages each copy handles at once.
 RESEARCH ?= 1
 TTS ?= 1
 MAILER ?= 1
 FAKE_APIS ?= false
-RESEARCH_CONCURRENCY ?= 8
-TTS_CONCURRENCY ?= 1
+RESEARCH_CONCURRENCY ?= 16
+TTS_CONCURRENCY ?= 16
 MAILER_CONCURRENCY ?= 4
 
 .DEFAULT_GOAL := help

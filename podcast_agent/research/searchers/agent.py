@@ -1,20 +1,22 @@
-"""A research agent: the LLM (Evon or Gemini) picks its own search queries with a search tool, looks at the
-results and decides whether to search again, at most MAX_SEARCHES times. Another
-Searcher (Tavily) runs each search. If Evon calls no tool, the topic itself is searched,
-as without the agent."""
+"""A research agent: the LLM picks its own search queries, looks at the results and decides
+whether to search again. LangChain runs that loop, and another Searcher (Tavily) each search."""
 
-import json
 import logging
 from datetime import date
 
-from podcast_agent.research.llm_client import LlmClient
+from langchain.agents import create_agent
+from langchain.agents.middleware import ModelCallLimitMiddleware, ToolCallLimitMiddleware
+from langchain.messages import ToolMessage
+from langchain.tools import BaseTool, tool
+from langchain_core.language_models import BaseChatModel
+
 from podcast_agent.research.searcher import Searcher, Source
 
 logger = logging.getLogger("research")
 
-MAX_SEARCHES = 3  # bounds the cost: Tavily credits and Evon tokens per episode
+MAX_SEARCHES = 3  # bounds the cost: Tavily credits and LLM tokens per episode
 SOURCES_PER_SEARCH = 4  # the best few of each search, so the writer's prompt stays small
-SNIPPET_CHARS = 200  # Evon sees titles and a snippet; the writer gets the full text
+SNIPPET_CHARS = 200  # the LLM sees titles and a snippet; the writer gets the full text
 
 # {today} is filled in per call: without the date, Evon once searched for "... 2023".
 SYSTEM_PROMPT = (
@@ -26,74 +28,50 @@ SYSTEM_PROMPT = (
     "you have enough relevant stories, stop searching and answer with the word DONE."
 )
 
-SEARCH_TOOL = {
-    "type": "function",
-    "function": {
-        "name": "search",
-        "description": "Search news and articles published in the last 24 hours.",
-        "parameters": {
-            "type": "object",
-            "properties": {"query": {"type": "string", "description": "A search query"}},
-            "required": ["query"],
-        },
-    },
-}
-
 
 class AgentSearcher(Searcher):
-    def __init__(self, llm: LlmClient, searcher: Searcher) -> None:
-        self._llm = llm
+    def __init__(self, model: BaseChatModel, searcher: Searcher) -> None:
+        self._model = model
         self._searcher = searcher
 
     def search(self, topic: str, category: str) -> list[Source]:
-        """Ask the LLM -> run the searches it calls -> show it the results -> repeat until
-        it stops or MAX_SEARCHES is reached."""
-        messages = [
-            {"role": "system", "content": SYSTEM_PROMPT.format(today=date.today().isoformat())},
-            {"role": "user", "content": f"<topic>{topic}</topic>"},
-        ]
-        found: dict[str, Source] = {}  # by url: an article two searches found counts once
-        searches = 0
-        while searches < MAX_SEARCHES:
-            calls = self._ask(messages).get("tool_calls") or []
-            if not calls:
-                break  # Evon has enough
-            calls = calls[: MAX_SEARCHES - searches]
-            messages.append({"role": "assistant", "content": "", "tool_calls": calls})
-            for call in calls:
-                query = _query(call, default=topic)
-                sources = self._searcher.search(query, category)[:SOURCES_PER_SEARCH]
-                searches += 1
-                logger.info("agent search %d: %r, %d sources", searches, query, len(sources))
-                for s in sources:
-                    found.setdefault(s.url, s)
-                messages.append(
-                    {"role": "tool", "tool_call_id": call["id"], "content": _summary(sources)}
-                )
-        if searches == 0:  # Evon called no tool: search the topic as it is
-            return self._searcher.search(topic, category)
-        return list(found.values())
+        """Let the agent search until it stops -> collect what its searches found, each
+        article once. If that's nothing, search the topic as it is."""
+        agent = create_agent(
+            self._model,
+            tools=[self._search_tool(category)],
+            system_prompt=SYSTEM_PROMPT.format(today=date.today().isoformat()),
+            middleware=[
+                # Both: the LLM can ask for several searches in one reply
+                ToolCallLimitMiddleware(run_limit=MAX_SEARCHES),
+                ModelCallLimitMiddleware(run_limit=MAX_SEARCHES),
+            ],
+        )
+        result = agent.invoke({"messages": [("user", f"<topic>{topic}</topic>")]})
+        found: dict[str, Source] = {}
+        for message in result["messages"]:
+            if isinstance(message, ToolMessage):
+                for source in message.artifact or []:
+                    found.setdefault(source.url, source)
+        return list(found.values()) or self._searcher.search(topic, category)
 
-    def _ask(self, messages: list[dict]) -> dict:
-        """One LLM turn with the search tool: its message, with any tool calls."""
-        payload = {
-            "messages": messages,
-            "tools": [SEARCH_TOOL],
-            "max_tokens": 300,  # a tool call or "DONE"
-        }
-        return self._llm.chat(payload, timeout=60)["message"]
+    def _search_tool(self, category: str) -> BaseTool:
+        """The tool the LLM may ask for. It only chooses the query; the category is ours."""
 
+        # Returns two things: the text for the LLM, and the sources themselves (the
+        # "artifact"), which stay with the message for us
+        @tool(response_format="content_and_artifact")
+        def search(query: str) -> tuple[str, list[Source]]:
+            """Search news and articles published in the last 24 hours."""
+            sources = self._searcher.search(query, category)[:SOURCES_PER_SEARCH]
+            logger.info("agent search: %r, %d sources", query, len(sources))
+            return _summary(sources), sources
 
-def _query(call: dict, default: str) -> str:
-    """The query Evon asked for; the topic if its arguments aren't valid JSON."""
-    try:
-        return json.loads(call["function"]["arguments"])["query"] or default
-    except ValueError, KeyError, TypeError:
-        return default
+        return search
 
 
 def _summary(sources: list[Source]) -> str:
-    """What Evon sees of a search: titles and snippets, enough to judge relevance."""
+    """What the LLM sees of a search: titles and snippets, enough to judge relevance."""
     if not sources:
         return "No results."
     return "\n".join(f"- {s.title}: {s.content[:SNIPPET_CHARS]}" for s in sources)

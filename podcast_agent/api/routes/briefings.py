@@ -17,7 +17,7 @@ def create_briefing(req: BriefingCreate, user: CurrentUser, session: DbSession) 
         raise HTTPException(
             status_code=409,
             detail=f"You've used all {MAX_BRIEFINGS_PER_USER} of your briefings. "
-            "Delete one to add a new topic.",
+            "Delete one to add another.",
         )
     briefing = repo.add(user.id, req.topic, req.category, req.daily_time, req.timezone)
     session.commit()

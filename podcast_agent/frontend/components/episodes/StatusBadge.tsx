@@ -9,7 +9,7 @@ const BADGE_COLORS: Record<EpisodeStatus, string> = {
 
 const STATUS_NAMES: Record<EpisodeStatus, string> = {
   ready: "Ready",
-  pending: "Being made",
+  pending: "In progress",
   failed: "Failed",
 };
 

@@ -11,7 +11,7 @@ export default function BriefingList({
   onDeleted: () => void;
 }) {
   if (briefings.length === 0) {
-    return <p className={mutedClass}>No briefings yet. Add a topic above.</p>;
+    return <p className={mutedClass}>No briefings yet. Add one above.</p>;
   }
 
   return (

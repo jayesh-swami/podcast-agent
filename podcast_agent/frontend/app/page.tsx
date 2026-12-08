@@ -23,13 +23,13 @@ export default function HomePage() {
 
   return (
     <>
-      <PageTitle title="Your briefings">A five-minute podcast on each topic, every day</PageTitle>
+      <PageTitle title="Your briefings">Each one is a five-minute podcast, every day</PageTitle>
       {latest && latestTopic && <LatestEpisode episode={latest} topic={latestTopic} />}
       <BriefingStats briefings={briefings} />
 
       <NewBriefing briefingCount={briefings.length} />
 
-      <h2 className={headingClass}>Topics</h2>
+      <h2 className={headingClass}>All briefings</h2>
       <BriefingList briefings={briefings} onDeleted={reload} />
     </>
   );

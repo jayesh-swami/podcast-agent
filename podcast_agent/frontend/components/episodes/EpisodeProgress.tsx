@@ -15,11 +15,11 @@ export default function EpisodeProgress({ episode }: { episode: EpisodeDetail | 
         <Bars moving className="h-6 text-orange-600 dark:text-orange-400" />
         <div>
           <div className="font-semibold">Making your episode</div>
-          <div className={mutedClass}>
-            {episode?.error
-              ? "It hit a problem. We'll try again in a few minutes."
-              : "This page updates by itself."}
-          </div>
+          {episode?.error && (
+            <div className={mutedClass}>
+              It hit a problem. We&apos;ll try again in a few minutes.
+            </div>
+          )}
         </div>
       </div>
       <ol className="mt-4 grid grid-cols-3 gap-2">

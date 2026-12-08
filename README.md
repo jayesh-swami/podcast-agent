@@ -70,7 +70,7 @@ sequenceDiagram
   - **Writing.** The LLM hands its script in as a tool call, checked by a Pydantic model. An empty script, or one that repeats a paragraph, goes back with the reason for one rewrite, so no TTS is paid for it.
   - **The limits are in code, not in the prompt.** 3 searches and 3 LLM calls for research and 2 LLM calls for the script, so at most 20 LLM calls per episode, counting its 3 retries.
   - Both implement the interfaces below, so the handler didn't change.
-- **Two LLMs, one setting.** `LLM_PROVIDER=evon|gemini` picks the chat model in `research/llm.py`, and the rest of the code uses either the same way. Evon has an OpenAI-compatible API, so it runs on LangChain's OpenAI model. Gemini offers one too, but it signs its tool calls and wants the signature back, which that model drops, so it runs on LangChain's Gemini model. **The live deployment runs on Gemini** (`gemini-3.5-flash-lite`, set with `GEMINI_MODEL`), because Evon's daily token quota ran out during development. How the two compare on scripts is under [Script quality](#script-quality).
+- **Two LLMs, one setting.** `LLM_PROVIDER=evon|gemini` picks the chat model in `research/llm.py`, and the rest of the code uses either the same way. Evon has an OpenAI-compatible API, so it runs on LangChain's OpenAI model. Gemini offers one too, but it signs its tool calls and wants the signature back, which that model drops, so it runs on LangChain's Gemini model. **The live deployment runs on Gemini** (`gemini-3.5-flash-lite`, set with `GEMINI_MODEL`), because testing used up the daily token quota of my Evon account. Switching back is that one setting.
 - **Every paid API behind a small interface.** `Searcher`, `ScriptWriter`, `Synthesizer` and `EmailSender` each have a real and a fake implementation, chosen at start-up. `FAKE_APIS=true` swaps Tavily, the LLM, Gnani TTS and SMTP for fakes with the measured latencies, so the whole pipeline runs and is load tested without spending credits.
 - **A frontend that shows the pipeline.** Next.js and Tailwind, without a component library. Adding a briefing opens its page, which follows the episode from research to ready. The player seeks by asking the API for part of the mp3 (HTTP Range), and the light or dark theme is remembered.
 - **Metrics.** The API serves `/metrics` (users, briefings, episodes by status, generation time, email delay, read from Postgres) and Prometheus scrapes RabbitMQ's queue depths. A provisioned Grafana dashboard shows where the backlog sits.
@@ -100,32 +100,35 @@ On the real API, a 4.4-minute episode took 16.5 s of TTS for 3 chunks over one W
 
 ## Script quality
 
-Writing a reliably five-minute script with Evon turned out to be the weak part. What I measured on Evon, on the same saved sources (2 to 3 runs per prompt):
+`make eval` scores the scripts the writer makes. It isn't part of the tests: it calls the real LLMs and gives a score instead of pass or fail. It writes 3 scripts on each of 5 topics, always from the same saved articles, and a stronger LLM (`gemini-3.6-flash`) lists every claim in them.
 
-- **Evon follows structure and length loosely.** The same prompt gave 3,841 and 1,713 characters on two runs. Only one of 11 structured-prompt runs was close to five minutes without any problem.
-- **It mirrors the prompt's format.** Instructions written as bullets came back as bullets or were copied into the script. Written as prose, with the topic and sources inside tags, there were no bullets in 3 runs.
-- **A worked example kept off-topic stories out** but did not make scripts longer, and once sent Evon into a loop repeating one line until the token limit.
-- **Reasoning effort low, medium or high** spent the whole token budget on reasoning and returned an empty script. It stays off.
-- **Asking for a longer script on thin sources made Evon pad** and repeat facts.
+| Question | Result on Gemini, 15 scripts |
+|---|---|
+| Claims backed by the articles | **273 of 277 (99%)** |
+| Scripts with no off-topic story | **5 of 15** |
+| Scripts of 4 to 6 minutes | 10 of 15 |
 
-So the prompt asks for a structure (a greeting, the five most relevant stories, a closing) instead of a word count, a short episode stays short, and the code rejects a script that is empty or repeats a paragraph.
+- **The scripts are true, but they wander.** The prompt asks for five stories, so when the search finds fewer good ones, the LLM fills up with the rest. A script on startup funding in Bengaluru told a story about fighter jets.
+- **The judge had to be checked too.** It called stories off topic that weren't in the script, and of the first 10 claims it rejected, at least 6 were in the articles. Now it must quote what it talks about, code checks that the quote is real, and rejected claims get a second look.
 
-**On Gemini, the same prompt hit the length.** One run each on the same 4 sources: `gemini-3.5-flash-lite` wrote about 5.7 minutes and `gemini-3.1-flash-lite` about 4.3, both clean prose. The live site uses 3.5 Flash-Lite.
+### What shaped the prompt
 
-**Handing the script in as a tool call costs Evon length, not Gemini.** In 4 runs each, Gemini wrote 3.6 to 4.7 minutes and Evon 1.1 to 2.5. As plain text, two runs on Evon gave 3.4 and 5.7.
-
-**The agent needs today's date.** Without it, Evon once searched for "Bengaluru startup funding 2023", so the agent's prompt starts with "Today is <date>".
+- **A structure instead of a word count.** A greeting, the most relevant stories and a closing gave better scripts than asking for a number of words.
+- **Instructions in prose, data in tags.** LLMs mirror the format of a prompt, so instructions written as bullets tend to come back as bullets.
+- **A short episode stays short.** Asking for more length when there are few sources only adds padding.
+- **The agent is told today's date.** Without it, it once searched for news from 2023.
+- **Broken scripts are rejected.** One that is empty or repeats a paragraph goes back to the LLM, so no TTS is paid for it.
 
 Each search uses Tavily with the briefing's category (general, news or finance), the last 24 hours and advanced depth, leaves out social sites (Facebook, Instagram, LinkedIn, Reddit, Quora, Pinterest, TikTok, Threads), drops stubs under 300 characters and orders sources by relevance.
 
 ## Limits
 
-- **Evon allows 100,000 tokens a day per account,** which resets at midnight IST. Researching and writing one episode took 5,100 and 5,900 tokens in two runs, so about 17 to 19 episodes a day. Past that, research fails with HTTP 429 and the episode ends as failed after its retries.
+- **My Evon account has 100,000 tokens a day.** Researching and writing one episode took 5,100 and 5,900 tokens in two runs, so that is about 17 to 19 episodes a day.
 - **Gnani allows 20 TTS WebSockets at once per account,** so there is one TTS worker, with 16. Whether Tavily and the LLM keep up at that rate isn't tested.
 - **Free quotas are now the ceiling, not speed.** Tavily's free plan has 1,000 credits a month, and an episode's 2 or 3 searches cost 4 to 6, so about 160 to 250 episodes a month. Gmail sends about 500 emails a day.
 - **Quotas,** because the public deployment spends my credits: 3 briefings per account (one episode per briefing a day, so at most 3 episodes a day per user) and 10 new accounts a day.
 - **The agents only research and write.** The order of the stages is fixed in code, which keeps an episode's cost and retries predictable.
-- **The script check only catches broken scripts.** Nothing verifies that a script is true, on topic or long enough. That is what the eval set below is for.
+- **The script check only catches broken scripts.** Nothing in the app verifies that a script is true, on topic or long enough. The eval measures it, but only when it is run.
 
 ## Running it
 
@@ -154,6 +157,7 @@ uv run python scripts/load.py --briefings 100
 ```sh
 make test    # 65 tests: 31 unit, 25 API and 9 worker tests, the last two against a separate test database
 make lint    # ruff
+make eval    # scores the scripts, see Script quality (real LLM calls; run make eval-articles once first)
 ```
 
 The API tests cover sign-up, sign-in and sign-out, both quotas, briefing categories, episodes newest first, and that another user gets 404 for your briefing, its episodes, an episode and delete. They also check that a crash returns a clean error, that failed requests are counted, and that the audio can be fetched in parts, which is how the player jumps to a position. The unit tests run both agents with a scripted LLM: the search and rewrite limits hold, and a bad script gets one rewrite. The worker tests run each handler with the fakes: a redelivered message isn't paid for twice, a failure is saved on the episode, an email goes out once. CI (GitHub Actions) runs lint, the migrations on an empty database with `alembic check` against the models, the tests against a Postgres service, and the frontend build.
@@ -164,7 +168,7 @@ The API tests cover sign-up, sign-in and sign-out, both quotas, briefing categor
 - **Pause briefings nobody plays.** An episode costs the same whether or not someone listens. After 3 unplayed ones, stop and email the owner to ask if they still want it. This needs a record of when an episode is played.
 - **Language selection.** A language per briefing, so an episode can be in Hindi or another Indian language. Gnani's TTS already takes a language code (we send `en-IN`), and the writer's prompt now asks for English, so the language would go from the briefing into both. The voice and the prompt would need checking per language.
 - **Plan the script story by story.** Write one paragraph per chosen story and join them, so the length is set in code instead of left to the model.
-- **An eval set.** 5 to 10 fixed topics with saved sources and automatic checks (length, repeated lines, echoed instructions, off-topic stories), to compare prompts, Evon against Gemini, other search providers, and the agent's own queries against searching the topic as typed, on the same input.
+- **Keep scripts on topic.** Ask for up to five stories instead of five, and measure it with `make eval`. The same eval can compare Evon with Gemini, other search providers, and the agent's own queries with searching the topic as typed.
 - **Failure tests.** Kill a worker mid-task, restart RabbitMQ and Postgres, stop the scheduler, and check that every briefing still gets one episode.
 - **Delete the audio with the data.** Deleting a briefing deletes its episode rows, but their mp3s stay in the bucket. A daily cleanup job would delete objects whose episode no longer exists, which also covers account deletion once it is added (there is no delete-account endpoint yet).
 - **Older audio.** Move episodes older than a few days to a smaller format or a colder storage class with an S3 lifecycle rule.
@@ -184,6 +188,7 @@ podcast_agent/tts/         handler, script chunks, synthesizer interface, synthe
 podcast_agent/mailer/      handler, sender interface, senders/ (Gmail SMTP, fake)
 podcast_agent/frontend/    Next.js app: app/ (pages), components/ (one folder per part), hooks/ (data loading), lib/
 deploy/                    docker-compose.yml, Dockerfiles, Caddy, Prometheus and Grafana config
+evals/                     scores the scripts (`make eval`)
 scripts/                   load test and API smoke tests
 tests/                     unit/, api/ and workers/
 ```

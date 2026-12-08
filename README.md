@@ -4,7 +4,7 @@ A daily research briefing, delivered as a podcast. You sign in, add a topic and 
 
 **Live:** https://35.234.214.222.sslip.io (sign-up is limited to 10 new accounts a day and 3 briefings per account, see [Limits](#limits))
 
-The research and the voice are the workload. The project is mostly about the system around them: one queue per stage, retries that never pay twice for the same step, and a pipeline that scales stage by stage, measured with load tests.
+Two small [LangChain](https://www.langchain.com) agents do the research and the writing. The research and the voice are the workload. The project is mostly about the system around them: one queue per stage, retries that never pay twice for the same step, and a pipeline that scales stage by stage, measured with load tests.
 
 ```mermaid
 flowchart LR
@@ -19,7 +19,7 @@ flowchart LR
     RW --> DB
     TW --> DB
     MW --> DB
-    R -. "after 3 deliveries" .-> D[[podcast.dead]]
+    R -. "on failure" .-> D[[podcast.dead]]
     T -.-> D
     E -.-> D
 ```
@@ -38,7 +38,7 @@ sequenceDiagram
     S->>DB: briefing due within 30 min: create the day's episode
     S->>Q: episode id on podcast.research
     Q->>R: episode id
-    R->>R: the LLM picks the searches (Tavily, last 24 h, up to 3), then writes the script
+    R->>R: one agent picks the searches (Tavily, last 24 h, up to 3), one writes the script
     R->>DB: save the script
     R->>Q: episode id on podcast.tts
     Q->>T: episode id
@@ -54,16 +54,20 @@ sequenceDiagram
 
 - **Generate 30 minutes early, deliver on time.** The scheduler queues each briefing 30 minutes before its time and queues the email at the time itself. A spike like 1,000 briefings at 08:00 is spread over the half hour before, and the email still arrives at 08:00.
 - **Each briefing stores its next run as a UTC time.** The time zone maths happens once, when `next_run_at` is set, and the scheduler only asks the database for briefings with `next_run_at` before now plus 30 minutes. That is one range query on an index, so only the due subset is read, however many briefings exist. Working it out from `daily_time` instead would mean converting every briefing's local time on every tick.
-- **One queue and one service per stage.** Research, TTS and email have different limits (Evon's token quota, Gnani's TTS concurrency, SMTP), so each stage scales on its own with `--scale` and its own concurrency setting.
+- **One queue and one service per stage.** Research, TTS and email have different limits (the LLM's token quota, Gnani's TTS concurrency, SMTP), so each stage scales on its own with `--scale` and its own concurrency setting.
 - **Messages carry only the episode id.** The state lives in Postgres. Every handler first checks whether its step is already done, so a redelivered message changes nothing.
 - **A retry never pays twice.** The script is saved before the TTS step, and the mp3 is written to the same key on a retry. An episode that fails at TTS is retried from TTS, without a new search or LLM call.
 - **The scheduler is the safety net.** Every 30 s it also re-queues episodes with no progress for 10 minutes (a crashed worker or a lost publish), on the stage they are missing, and marks them failed after 3 attempts. A unique (briefing, day) key makes a second episode for the same day impossible.
 - **Async workers.** Each worker process keeps `CONCURRENCY` messages in flight (aio-pika, prefetch = concurrency) and runs the blocking handlers in threads. One process does the work of many, see run 6 below.
-- **Quorum queues and a dead-letter queue.** A message that keeps crashing its worker goes to `podcast.dead` after 3 deliveries instead of looping.
+- **Quorum queues and a dead-letter queue.** A message whose handler fails goes to `podcast.dead`, and the scheduler retries the episode. So does one that keeps crashing its worker, after 3 deliveries, instead of looping.
 - **Each user sees only their own data.** Sign-in is a signed JWT in an httpOnly cookie. Every query is filtered by the owner, and another user's briefing or episode answers 404, so it isn't even revealed to exist.
-- **A small research agent.** The LLM gets a `search` tool and the topic, chooses its own queries, sees titles and snippets of what each search found, and decides whether to search again or stop, at most 3 times. Tavily runs the searches, and the writer then gets the full text of everything found. If it calls no tool, the topic itself is searched. It is an `AgentSearcher` implementing the same `Searcher` interface, so the handler didn't change.
-- **Two LLMs, one client.** Evon and Gemini both offer an OpenAI-compatible chat API, so `research/llm.py` has one client with a preset for each, and `LLM_PROVIDER=evon|gemini` picks one for the agent and the writer. **The live deployment runs on Gemini** (`gemini-3.5-flash-lite`, set with `GEMINI_MODEL`), because Evon's daily token quota ran out during development. Evon is one setting away. Gemini's thinking can't be turned off, so it runs at its lowest level, without an output cap. How the two compare on scripts is under [Script quality](#script-quality).
-- **Every paid API behind a small interface.** `Searcher`, `ScriptWriter`, `Synthesizer` and `EmailSender` each have a real and a fake implementation, chosen at start-up. `FAKE_APIS=true` swaps Tavily, Evon, Gnani TTS and SMTP for fakes with the measured latencies, so the whole pipeline runs and is load tested without spending credits.
+- **Two small agents, on LangChain.** The first version was a hand-written tool-calling loop, and LangChain now runs it.
+  - **Research.** The LLM gets the topic and a `search` tool. It chooses its own queries, sees titles and snippets of what each search found, and decides whether to search again or stop. Tavily runs the searches, and the writer gets the full text of everything found. If that is nothing, the topic itself is searched.
+  - **Writing.** The LLM hands its script in as a tool call, checked by a Pydantic model. An empty script, or one that repeats a paragraph, goes back with the reason for one rewrite, so no TTS is paid for it.
+  - **The limits are in code, not in the prompt.** 3 searches and 3 LLM calls for research and 2 LLM calls for the script, so at most 20 LLM calls per episode, counting its 3 retries.
+  - Both implement the interfaces below, so the handler didn't change.
+- **Two LLMs, one setting.** `LLM_PROVIDER=evon|gemini` picks the chat model in `research/llm.py`, and the rest of the code uses either the same way. Evon has an OpenAI-compatible API, so it runs on LangChain's OpenAI model. Gemini offers one too, but it signs its tool calls and wants the signature back, which that model drops, so it runs on LangChain's Gemini model. **The live deployment runs on Gemini** (`gemini-3.5-flash-lite`, set with `GEMINI_MODEL`), because Evon's daily token quota ran out during development. How the two compare on scripts is under [Script quality](#script-quality).
+- **Every paid API behind a small interface.** `Searcher`, `ScriptWriter`, `Synthesizer` and `EmailSender` each have a real and a fake implementation, chosen at start-up. `FAKE_APIS=true` swaps Tavily, the LLM, Gnani TTS and SMTP for fakes with the measured latencies, so the whole pipeline runs and is load tested without spending credits.
 - **Metrics.** The API serves `/metrics` (users, briefings, episodes by status, generation time, email delay, read from Postgres) and Prometheus scrapes RabbitMQ's queue depths. A provisioned Grafana dashboard shows where the backlog sits.
 - **An email for every failed request.** The API counts every response of 400 or above by route and status, except the "not signed in" ones that every visitor gets. Grafana checks the count every 30 s and emails me, so a bug users hit doesn't wait until someone reports it.
 - **Logs in one place.** On the server, every container logs to Google Cloud's Logs Explorer through Docker's `gcplogs` driver, with no extra container. A redeploy doesn't delete them, and searching for an episode id follows it through every worker.
@@ -98,9 +102,11 @@ Writing a reliably five-minute script with Evon turned out to be the weak part. 
 - **Reasoning effort low, medium or high** spent the whole token budget on reasoning and returned an empty script. It stays off.
 - **Asking for a longer script on thin sources made Evon pad** and repeat facts.
 
-So the prompt asks for a structure (a greeting, the five most relevant stories, a closing) instead of a word count, a short episode stays short, and the code rejects a script that was cut off or repeats lines, so no TTS is paid for it and the scheduler retries.
+So the prompt asks for a structure (a greeting, the five most relevant stories, a closing) instead of a word count, a short episode stays short, and the code rejects a script that is empty or repeats a paragraph.
 
 **On Gemini, the same prompt hit the length.** One run each on the same 4 sources: `gemini-3.5-flash-lite` wrote about 5.7 minutes and `gemini-3.1-flash-lite` about 4.3, both clean prose. The live site uses 3.5 Flash-Lite.
+
+**Handing the script in as a tool call costs Evon length, not Gemini.** In 4 runs each, Gemini wrote 3.6 to 4.7 minutes and Evon 1.1 to 2.5. As plain text, two runs on Evon gave 3.4 and 5.7.
 
 **The agent needs today's date.** Without it, Evon once searched for "Bengaluru startup funding 2023", so the agent's prompt starts with "Today is <date>".
 
@@ -108,10 +114,11 @@ Each search uses Tavily with the briefing's category (general, news or finance),
 
 ## Limits
 
-- **Evon allows 100,000 tokens a day per account,** which resets at midnight IST. A script takes about 4,000 tokens, so at most about 25 episodes a day, fewer with the agent's search turns (not measured yet). A short-lived 429 is retried after 2, 4 and 8 s. Past it, research fails with HTTP 429 and the episode ends as failed after 3 attempts.
+- **Evon allows 100,000 tokens a day per account,** which resets at midnight IST. Researching and writing one episode took 5,100 and 5,900 tokens in two runs, so about 17 to 19 episodes a day. Past that, research fails with HTTP 429 and the episode ends as failed after its retries.
 - **Gnani TTS runs one REST request at a time,** about 4 episodes a minute (see above).
 - **Quotas,** because the public deployment spends my credits: 3 briefings per account (one episode per briefing a day, so at most 3 episodes a day per user) and 10 new accounts a day.
-- **The agent only plans the research.** Writing and voicing run in a fixed order after it, which keeps an episode's cost and retries predictable. On Evon, its first two runs searched as intended and then hit the daily quota. On Gemini it has run end to end on the live deployment, from the agent's search to the voiced episode.
+- **The agents only research and write.** The order of the stages is fixed in code, which keeps an episode's cost and retries predictable.
+- **The script check only catches broken scripts.** Nothing verifies that a script is true, on topic or long enough. That is what the eval set below is for.
 
 ## Running it
 
@@ -133,7 +140,7 @@ uv run python scripts/load.py --briefings 100
 
 `make up RESEARCH=2 MAILER=2` sets the processes per worker. Keep `TTS_CONCURRENCY=1` with the real Gnani API. `make` lists every target, including running each service on the host (`make db mq storage migrate`, then `make run-api`, `make run-scheduler`, `make run-research`, ...).
 
-**Deployment:** a GCP e2-medium VM (asia-south1) runs the same compose file with Caddy in front for HTTPS (`COMPOSE_PROFILES=public`, a free `<ip>.sslip.io` domain). Deploying is `git pull && make up ENGINE=docker` on the VM. The whole stack idles at about 1.1 GB of RAM.
+**Deployment:** a GCP e2-medium VM (asia-south1) runs the same compose file with Caddy in front for HTTPS (`COMPOSE_PROFILES=public`, a free `<ip>.sslip.io` domain). Deploying is `git pull && make up ENGINE=docker` on the VM. The whole stack idles at about 1.2 GB of RAM (measured on a laptop).
 
 ## Tests
 
@@ -142,11 +149,11 @@ make test    # 57 tests: 24 unit, 25 API and 8 worker tests, the last two agains
 make lint    # ruff
 ```
 
-The API tests cover sign-up, sign-in and sign-out, both quotas, briefing categories, episodes newest first, and that another user gets 404 for your briefing, its episodes, an episode and delete. They also check that a crash returns a clean error, that failed requests are counted, and that the audio can be fetched in parts, which is how the player jumps to a position. The worker tests run each handler with the fakes: a redelivered message isn't paid for twice, a failure is saved on the episode, an email goes out once. CI (GitHub Actions) runs lint, the migrations on an empty database with `alembic check` against the models, the tests against a Postgres service, and the frontend build.
+The API tests cover sign-up, sign-in and sign-out, both quotas, briefing categories, episodes newest first, and that another user gets 404 for your briefing, its episodes, an episode and delete. They also check that a crash returns a clean error, that failed requests are counted, and that the audio can be fetched in parts, which is how the player jumps to a position. The unit tests run both agents with a scripted LLM: the search and rewrite limits hold, and a bad script gets one rewrite. The worker tests run each handler with the fakes: a redelivered message isn't paid for twice, a failure is saved on the episode, an email goes out once. CI (GitHub Actions) runs lint, the migrations on an empty database with `alembic check` against the models, the tests against a Postgres service, and the frontend build.
 
 ## Next steps
 
-- **WebSocket TTS.** 20 connections at once instead of one REST request, the change run 7 simulates. Only `tts/gnani.py` and `TTS_CONCURRENCY` change.
+- **WebSocket TTS.** 20 connections at once instead of one REST request, the change run 7 simulates. Only `tts/synthesizers/gnani.py` and `TTS_CONCURRENCY` change.
 - **Reuse episodes across users.** Embed each topic and look for an episode made in the last 30 minutes on a topic close enough. If there is one, reuse its script and its mp3, with no search, LLM or TTS call. pgvector in the same Postgres is enough at this size.
 - **Language selection.** A language per briefing, so an episode can be in Hindi or another Indian language. Gnani's TTS already takes a language code (we send `en-IN`), and the writer's prompt now asks for English, so the language would go from the briefing into both. The voice and the prompt would need checking per language.
 - **Plan the script story by story.** Write one paragraph per chosen story and join them, so the length is set in code instead of left to the model.
@@ -162,7 +169,7 @@ The API tests cover sign-up, sign-in and sign-out, both quotas, briefing categor
 podcast_agent/common/      shared by every service: database models and repositories, settings, enums, RabbitMQ helpers, schedule maths, S3 storage
 podcast_agent/api/         FastAPI routes, auth, migrations, metrics
 podcast_agent/scheduler/   queues due briefings and emails, re-queues stuck episodes
-podcast_agent/research/    handler, searcher and script writer interfaces, searchers/ (agent, Tavily, fake), writers/ (LLM, fake), llm.py (Evon or Gemini)
+podcast_agent/research/    handler, searcher and script writer interfaces, searchers/ (agent, Tavily, fake), writers/ (agent, fake), llm.py (Evon or Gemini)
 podcast_agent/tts/         handler, script chunks, synthesizer interface, synthesizers/ (Gnani, fake)
 podcast_agent/mailer/      handler, sender interface, senders/ (Gmail SMTP, fake)
 podcast_agent/frontend/    Next.js app (sign-in, briefings, episodes)

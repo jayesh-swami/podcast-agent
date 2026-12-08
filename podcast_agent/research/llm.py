@@ -1,65 +1,34 @@
-"""The LLM behind the research agent and the script writer, over the OpenAI-compatible
-chat API that Gnani's Evon and Google's Gemini both offer. LLM_PROVIDER picks one."""
+"""The LLM as a LangChain chat model: Gnani's Evon or Google's Gemini, LLM_PROVIDER picks
+one. The rest of the code uses either the same way."""
 
-import logging
-import time
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_openai import ChatOpenAI
 
-import httpx
-
-logger = logging.getLogger("research")
-
-# A 429 is retried after 2, 4 and 8 s, except when a daily quota is used up: waiting
-# seconds won't help then, so it fails and the scheduler retries the episode later.
-RETRY_DELAYS_S = (2, 4, 8)
+# Retried by LangChain, with growing waits: rate limits (429), server errors, timeouts.
+# Together about 5 minutes at most, less than the 10 after which the scheduler tries again.
+RETRIES = {"timeout": 60, "max_retries": 4}
 
 
-class LlmClient:
-    def __init__(
-        self, url: str, headers: dict, model: str, reasoning_effort: str, cap_output: bool
-    ) -> None:
-        self._url = url
-        self._headers = {"User-Agent": "podcast-agent/0.1", **headers}
-        self._model = model
-        self._reasoning_effort = reasoning_effort
-        # False when the model's thinking counts against max_tokens and can't be turned
-        # off: a cap would cut the answer short.
-        self._cap_output = cap_output
-
-    def chat(self, payload: dict, timeout: float) -> dict:
-        """The first choice of a chat completion: its message and finish_reason."""
-        body = {"model": self._model, "reasoning_effort": self._reasoning_effort, **payload}
-        if not self._cap_output:
-            body.pop("max_tokens", None)
-        for delay in (*RETRY_DELAYS_S, None):
-            response = httpx.post(self._url, headers=self._headers, json=body, timeout=timeout)
-            if response.status_code != 429 or delay is None or "quota" in response.text.lower():
-                break
-            logger.info("LLM 429 (%s), retrying in %d s", response.text[:200], delay)
-            time.sleep(delay)
-        response.raise_for_status()
-        return response.json()["choices"][0]
-
-
-def evon(api_key: str) -> LlmClient:
-    """Gnani's Evon. Reasoning off: with it on, Evon spent all its tokens thinking and
+def evon(api_key: str) -> ChatOpenAI:
+    """Gnani's Evon, over its OpenAI-compatible API. Reasoning off: with it on, Evon spent all its tokens thinking and
     wrote nothing. Its daily token quota is 100,000."""
-    return LlmClient(
-        "https://api.vachana.ai/v1/chat/completions",
-        # Gnani's Cloudflare rejects some default client user agents (hence User-Agent above)
-        {"X-API-Key-ID": api_key},
-        "evon-v3.5",
+    return ChatOpenAI(
+        base_url="https://api.vachana.ai/v1",
+        api_key=api_key,
+        # Gnani wants the key in its own header, and its Cloudflare rejects some default
+        # user agents
+        default_headers={"X-API-Key-ID": api_key, "User-Agent": "podcast-agent/0.1"},
+        model="evon-v3.5",
         reasoning_effort="none",
-        cap_output=True,
+        max_tokens=2000,  # a five-minute script is ~1,100; it once looped until it was stopped
+        **RETRIES,
     )
 
 
-def gemini(api_key: str, model: str) -> LlmClient:
-    """Google's Gemini. Thinking can't be turned off on Gemini 3 and later, so it runs at
-    the lowest level, without an output cap."""
-    return LlmClient(
-        "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-        {"Authorization": f"Bearer {api_key}"},
-        model,
-        reasoning_effort="minimal",
-        cap_output=False,
-    )
+def gemini(api_key: str, model: str) -> ChatGoogleGenerativeAI:
+    """Google's Gemini. Not over its OpenAI-compatible API: Gemini signs its tool calls and
+    wants the signature back, which LangChain's OpenAI model drops.
+
+    Thinking can't be turned off on Gemini 3 and later, so it runs at the lowest level. No
+    output limit: the thinking counts too, so it could cut the answer short."""
+    return ChatGoogleGenerativeAI(model=model, api_key=api_key, thinking_level="minimal", **RETRIES)

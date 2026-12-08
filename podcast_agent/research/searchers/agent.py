@@ -7,7 +7,7 @@ import json
 import logging
 from datetime import date
 
-from podcast_agent.research.llm import LlmClient
+from podcast_agent.research.llm_client import LlmClient
 from podcast_agent.research.searcher import Searcher, Source
 
 logger = logging.getLogger("research")

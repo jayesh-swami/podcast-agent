@@ -8,7 +8,8 @@ prose with the data in tags, and a looping script is rejected instead of being v
 A short script stays short: asking for more length on thin sources made Evon pad.
 """
 
-from podcast_agent.research.llm import LlmClient
+from langchain_core.language_models import BaseChatModel
+
 from podcast_agent.research.script_writer import ScriptWriter
 from podcast_agent.research.searcher import Source
 
@@ -33,28 +34,28 @@ INSTRUCTION = (
 )
 
 
+# Why the LLM stopped, when it's because of the output limit: Evon's word and Gemini's
+CUT_OFF = ("length", "MAX_TOKENS")
+
+
 class ScriptError(Exception):
     """The writer returned a broken script; the episode is retried later."""
 
 
 class LlmWriter(ScriptWriter):
-    def __init__(self, llm: LlmClient) -> None:
-        self._llm = llm
+    def __init__(self, model: BaseChatModel) -> None:
+        self._model = model
 
     def write(self, topic: str, sources: list[Source]) -> str:
         """Often shorter than five minutes: see the module docstring."""
-        payload = {
-            "messages": [
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": _user_prompt(topic, sources)},
-            ],
-            "max_tokens": 2000,  # a five-minute script is ~1,100 tokens
-        }
-        choice = self._llm.chat(payload, timeout=120)
-        script = clean(choice["message"]["content"])
-        # Don't pay TTS for a script that was cut off or is stuck repeating a line
-        if choice.get("finish_reason") == "length" or has_repeated_lines(script):
-            raise ScriptError("the writer returned a cut-off or looping script")
+        reply = self._model.invoke(
+            [("system", SYSTEM_PROMPT), ("user", _user_prompt(topic, sources))]
+        )
+        script = clean(reply.text)
+        # Don't pay TTS for a script that is empty, cut off or stuck repeating a line
+        cut_off = reply.response_metadata.get("finish_reason") in CUT_OFF
+        if not script or cut_off or has_repeated_lines(script):
+            raise ScriptError("the writer returned an empty, cut-off or looping script")
         return script
 
 

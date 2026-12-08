@@ -10,10 +10,10 @@ WORKDIR /app
 
 # Dependencies first, so code changes don't re-download them.
 COPY pyproject.toml uv.lock .python-version README.md ./
-RUN uv sync --locked --no-default-groups --group api --no-install-project
+RUN uv sync --locked --no-default-groups --group api --group research --no-install-project
 
 COPY podcast_agent podcast_agent
-RUN uv sync --locked --no-default-groups --group api
+RUN uv sync --locked --no-default-groups --group api --group research
 
 # The API: bring the schema up to date, then serve. 0.0.0.0 is inside the container only.
 CMD ["sh", "-c", "uv run --no-sync alembic -c podcast_agent/api/alembic.ini upgrade head && exec uv run --no-sync uvicorn podcast_agent.api.main:app --host 0.0.0.0 --port 8000"]

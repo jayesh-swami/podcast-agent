@@ -18,7 +18,7 @@ requires = ["uv_build>=0.13.6,<0.14.0"]
 build-backend = "uv_build"
 
 [tool.uv]
-default-groups = ["dev", "api"]
+default-groups = ["dev", "api", "research"]
 
 [tool.uv.build-backend]
 module-root = ""
@@ -39,6 +39,11 @@ dev = [
     "httpx>=0.28",
     "pytest>=8.4",
     "ruff>=0.13",
+]
+research = [
+    "langchain>=1.5",
+    "langchain-google-genai>=4.5",
+    "langchain-openai>=1.8",
 ]
 
 [tool.pytest.ini_options]

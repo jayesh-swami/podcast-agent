@@ -4,6 +4,10 @@ A daily research briefing, delivered as a podcast. You sign in, add a topic and 
 
 **Live:** https://35.234.214.222.sslip.io (sign-up is limited to 10 new accounts a day and 3 briefings per account, see [Limits](#limits))
 
+![Demo: signing in, adding a briefing on new space missions, watching the agent search, write and record, then playing the episode](demo.gif)
+
+*A real episode. The wait is sped up, it took 42 seconds.*
+
 Two small [LangChain](https://www.langchain.com) agents do the research and the writing. The research and the voice are the workload. The project is mostly about the system around them: one queue per stage, retries that never pay twice for the same step, and a pipeline that scales stage by stage. In load tests it went from 4 to 57 episodes a minute.
 
 ```mermaid

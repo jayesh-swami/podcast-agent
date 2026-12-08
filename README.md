@@ -156,7 +156,8 @@ The API tests cover sign-up, sign-in and sign-out, both quotas, briefing categor
 
 ## Next steps
 
-- **Reuse episodes across users.** Embed each topic and look for an episode made in the last 30 minutes on a topic close enough. If there is one, reuse its script and its mp3, with no search, LLM or TTS call. pgvector in the same Postgres is enough at this size.
+- **Share episodes between users.** Match a new briefing to a topic that already exists, by meaning, when it is added (pgvector in the same Postgres is enough at this size). Each topic then gets one episode a day, whoever listens, with no extra search, LLM or TTS call, so the cost grows with the number of topics instead of users. A podcast made just for one person could be a paid tier.
+- **Pause briefings nobody plays.** An episode costs the same whether or not someone listens. After 3 unplayed ones, stop and email the owner to ask if they still want it. This needs a record of when an episode is played.
 - **Language selection.** A language per briefing, so an episode can be in Hindi or another Indian language. Gnani's TTS already takes a language code (we send `en-IN`), and the writer's prompt now asks for English, so the language would go from the briefing into both. The voice and the prompt would need checking per language.
 - **Plan the script story by story.** Write one paragraph per chosen story and join them, so the length is set in code instead of left to the model.
 - **An eval set.** 5 to 10 fixed topics with saved sources and automatic checks (length, repeated lines, echoed instructions, off-topic stories), to compare prompts, Evon against Gemini, other search providers, and the agent's own queries against searching the topic as typed, on the same input.

@@ -2,7 +2,7 @@
 
 import time
 
-from podcast_agent.research.searcher import Searcher, Source
+from podcast_agent.research.searcher import Report, Searcher, Source, no_report
 
 
 class FakeSearcher(Searcher):
@@ -11,8 +11,9 @@ class FakeSearcher(Searcher):
     def __init__(self, seconds: float = 3) -> None:
         self._seconds = seconds
 
-    def search(self, topic: str, category: str) -> list[Source]:
+    def search(self, topic: str, category: str, report: Report = no_report) -> list[Source]:
         time.sleep(self._seconds)
+        report(f"Searched for “{topic}” and found 3 articles")
         return [
             Source(f"Fake source {i} on {topic}", f"https://example.com/{i}", None, "Fake content.")
             for i in range(1, 4)

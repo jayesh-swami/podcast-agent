@@ -12,6 +12,7 @@ from podcast_agent.common.enums import EpisodeStatus
 from podcast_agent.mailer.handler import MailerHandler
 from podcast_agent.mailer.sender import EmailSender
 from podcast_agent.research.handler import ResearchHandler
+from podcast_agent.research.searcher import no_report
 from podcast_agent.research.searchers.fake import FakeSearcher
 from podcast_agent.research.writers.fake import SCRIPT, FakeWriter
 from podcast_agent.tts.handler import TtsHandler
@@ -23,9 +24,9 @@ class CountingSearcher(FakeSearcher):
         super().__init__(seconds=0)
         self.calls = 0
 
-    def search(self, topic, category):
+    def search(self, topic, category, report=no_report):
         self.calls += 1
-        return super().search(topic, category)
+        return super().search(topic, category, report)
 
 
 class FailingWriter(FakeWriter):
@@ -125,6 +126,21 @@ def test_research_skips_a_failed_episode(sessions):
     handler = ResearchHandler(WorkerEpisodeRepository(sessions), searcher, FakeWriter(seconds=0))
     assert handler.handle(episode_id) is None
     assert searcher.calls == 0
+
+
+def test_steps_are_saved_for_the_waiting_user(sessions):
+    episode_id = make_episode(sessions)
+    episodes = WorkerEpisodeRepository(sessions)
+    ResearchHandler(episodes, FakeSearcher(seconds=0), FakeWriter(seconds=0)).handle(episode_id)
+    TtsHandler(episodes, FakeSynthesizer(0), MemoryStorage()).handle(episode_id)
+    assert load(sessions, episode_id).steps == [
+        "Deciding what to search for",
+        "Searched for “AI in India” and found 3 articles",
+        "Writing a script from 3 articles",
+        "Recording part 1 of 3",
+        "Recording part 2 of 3",
+        "Recording part 3 of 3",
+    ]
 
 
 # --- tts

@@ -1,7 +1,7 @@
 from datetime import date, datetime
 
-from sqlalchemy import DateTime, Enum, ForeignKey, String, UniqueConstraint
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import DateTime, Enum, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from podcast_agent.common.db.models.base import AuditMixin, Base
@@ -30,6 +30,8 @@ class Episode(Base, AuditMixin):
         ),
         default=EpisodeStatus.PENDING,
     )
+    # What the workers have done so far, in words, for the user who is waiting
+    steps: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
     script: Mapped[str | None]
     sources: Mapped[list[dict] | None] = mapped_column(JSONB)  # [{title, url, published}]
     audio_key: Mapped[str | None] = mapped_column(String(200))  # object key in the bucket

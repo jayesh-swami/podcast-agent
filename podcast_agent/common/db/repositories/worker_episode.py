@@ -104,6 +104,10 @@ class WorkerEpisodeRepository:
 
     # --- any stage
 
+    def add_step(self, episode_id: int, step: str) -> None:
+        """Shown to the user while they wait."""
+        self._update(episode_id, steps=func.array_append(Episode.steps, step))
+
     def save_error(self, episode_id: int, message: str) -> None:
         """Shown on the episode page; the scheduler retries the episode later."""
         self._update(episode_id, error=message[:500])

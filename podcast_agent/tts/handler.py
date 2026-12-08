@@ -30,7 +30,10 @@ class TtsHandler:
         key = f"episodes/{episode_id}.mp3"
         try:
             chunks = split_script(script)
-            audio = b"".join(self._synthesizer.synthesize(chunk) for chunk in chunks)
+            audio = b""
+            for number, chunk in enumerate(chunks, 1):
+                self._episodes.add_step(episode_id, f"Recording part {number} of {len(chunks)}")
+                audio += self._synthesizer.synthesize(chunk)
             self._storage.put_mp3(key, audio)  # same key on a retry: overwritten, not duplicated
         except Exception as exc:
             self._episodes.save_error(episode_id, f"TTS: {exc}")

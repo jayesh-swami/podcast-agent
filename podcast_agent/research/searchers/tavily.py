@@ -2,7 +2,7 @@
 
 import httpx
 
-from podcast_agent.research.searcher import Searcher, Source
+from podcast_agent.research.searcher import Report, Searcher, Source, no_report
 
 # Social media and forums: mostly reposts and stubs, rarely the original article.
 EXCLUDE_DOMAINS = [
@@ -23,7 +23,7 @@ class TavilySearcher(Searcher):
     def __init__(self, api_key: str) -> None:
         self._api_key = api_key
 
-    def search(self, topic: str, category: str) -> list[Source]:
+    def search(self, topic: str, category: str, report: Report = no_report) -> list[Source]:
         """category is Tavily's search topic: general, news or finance."""
         response = httpx.post(
             "https://api.tavily.com/search",

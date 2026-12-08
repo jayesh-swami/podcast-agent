@@ -9,7 +9,13 @@ from langchain.agents.middleware import ModelCallLimitMiddleware, ToolCallLimitM
 from langchain.tools import tool
 from langchain_core.language_models import BaseChatModel
 
-from podcast_agent.research.searcher import Searcher, Source
+from podcast_agent.research.searcher import (
+    Report,
+    Searcher,
+    Source,
+    count_articles,
+    no_report,
+)
 
 logger = logging.getLogger("research")
 
@@ -33,7 +39,7 @@ class AgentSearcher(Searcher):
         self._model = model
         self._searcher = searcher
 
-    def search(self, topic: str, category: str) -> list[Source]:
+    def search(self, topic: str, category: str, report: Report = no_report) -> list[Source]:
         """Let the agent search until it stops -> return what it found, each article once.
         If that's nothing, search the topic as it is."""
         found: dict[str, Source] = {}
@@ -44,6 +50,7 @@ class AgentSearcher(Searcher):
             """Search news and articles published in the last 24 hours."""
             sources = self._searcher.search(query, category)[:SOURCES_PER_SEARCH]
             logger.info("agent search: %r, %d sources", query, len(sources))
+            report(f"Searched for “{query}” and found {count_articles(sources)}")
             for source in sources:
                 found.setdefault(source.url, source)
             return _summary(sources)

@@ -5,7 +5,7 @@ from collections.abc import Iterator
 import pytest
 from langchain_core.messages import AIMessage
 
-from podcast_agent.research.searcher import Searcher, Source
+from podcast_agent.research.searcher import Searcher, Source, no_report
 from podcast_agent.research.searchers.agent import MAX_SEARCHES, AgentSearcher
 from tests.unit.scripted_model import ScriptedModel
 
@@ -16,7 +16,7 @@ class RecordingSearcher(Searcher):
     def __init__(self) -> None:
         self.queries: list[str] = []
 
-    def search(self, topic, category):
+    def search(self, topic, category, report=no_report):
         self.queries.append(topic)
         # Two results per query; "shared" comes back from every query
         return [
@@ -53,6 +53,13 @@ def test_searches_what_the_llm_asks_until_it_stops(searcher):
     ]
 
 
+def test_searches_are_reported(searcher):
+    steps = []
+    model = ScriptedModel(messages=iter([ask_for("funding Bengaluru"), DONE]))
+    AgentSearcher(model, searcher).search("startup news", "news", steps.append)
+    assert steps == ["Searched for “funding Bengaluru” and found 2 articles"]
+
+
 def test_no_tool_call_searches_the_topic(searcher):
     run(searcher, [DONE])
     assert searcher.queries == ["startup news"]
@@ -79,7 +86,7 @@ def test_bad_arguments_fall_back_to_the_topic(searcher):
 
 def test_failed_search_fails_the_episode():
     class BrokenSearcher(Searcher):
-        def search(self, topic, category):
+        def search(self, topic, category, report=no_report):
             raise RuntimeError("Tavily is down")
 
     # Not swallowed by the agent: the handler saves it and the scheduler retries later

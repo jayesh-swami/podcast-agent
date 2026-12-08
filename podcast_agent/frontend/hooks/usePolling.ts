@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 
-const INTERVAL_MS = 5_000;
+const INTERVAL_MS = 2_000;
 
-// Calls load once, then again every 5 s for as long as `active`.
+// Calls load once, then again every 2 s for as long as `active`.
 export function usePolling(load: () => void, active: boolean) {
   useEffect(() => {
     load();

@@ -1,3 +1,4 @@
+import EpisodeSteps from "@/components/episodes/EpisodeSteps";
 import Bars from "@/components/ui/Bars";
 import { cardClass, mutedClass } from "@/components/ui/styles";
 import type { EpisodeDetail } from "@/lib/types";
@@ -30,6 +31,7 @@ export default function EpisodeProgress({ episode }: { episode: EpisodeDetail | 
           </li>
         ))}
       </ol>
+      <EpisodeSteps steps={episode?.steps.length ? episode.steps : ["Getting started"]} />
     </div>
   );
 }

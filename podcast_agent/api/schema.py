@@ -71,6 +71,7 @@ class EpisodeSummary(BaseModel):
 
 
 class EpisodeDetail(EpisodeSummary):
+    steps: list[str]
     script: str | None
     sources: list[dict] | None
     error: str | None

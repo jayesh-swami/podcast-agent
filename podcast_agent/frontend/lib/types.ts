@@ -28,6 +28,7 @@ export type Episode = {
 export type Source = { title: string; url: string; published?: string };
 
 export type EpisodeDetail = Episode & {
+  steps: string[]; // what the workers have done so far, in words
   script: string | null;
   sources: Source[] | null;
   error: string | null;

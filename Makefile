@@ -17,7 +17,7 @@ TTS_CONCURRENCY ?= 16
 MAILER_CONCURRENCY ?= 4
 
 .DEFAULT_GOAL := help
-.PHONY: help up build db storage mq monitoring down migrate run-api run-scheduler run-research run-tts run-mailer run-frontend test lint
+.PHONY: help up build db storage mq monitoring down migrate run-api run-scheduler run-research run-tts run-mailer run-frontend test eval eval-articles lint
 
 help: ## Show this list
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -72,6 +72,12 @@ run-frontend: ## Run the Next.js dev server (localhost:3000, forwards /api to ru
 
 test: db ## Run the tests (the API tests use a separate database on the local Postgres)
 	uv run pytest
+
+eval-articles: ## Save articles for `make eval` (real APIs, run once)
+	uv run python -m evals.run articles
+
+eval: ## Score the scripts the writer makes (real LLM calls, not part of the tests)
+	uv run python -m evals.run
 
 lint: ## Lint and format check
 	uv run ruff check . && uv run ruff format --check .

@@ -1,4 +1,4 @@
-# Each episode costs real Gnani credits (about ₹8.4 for five minutes), so a user's
+# Each episode costs real Gnani credits (about ₹2 to 4 for the voice), so a user's
 # briefings are capped.
 MAX_BRIEFINGS_PER_USER = 3
 # The site is public: without this, new accounts would multiply the briefings.
